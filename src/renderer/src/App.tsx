@@ -1,0 +1,147 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  DEFAULT_SETTINGS,
+  type ChatMessage,
+  type SecretsStatus,
+  type Settings,
+  type StreamEvent
+} from '@shared/types'
+import TitleBar from './components/TitleBar'
+import MessageList from './components/MessageList'
+import Composer from './components/Composer'
+import SettingsPanel from './components/SettingsPanel'
+
+let counter = 0
+const newId = () => `${Date.now().toString(36)}-${(counter++).toString(36)}`
+
+export default function App() {
+  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS)
+  const [secrets, setSecrets] = useState<SecretsStatus>({
+    hasGeminiKey: true,
+    hasOpenRouterKey: false,
+    encryptionAvailable: true
+  })
+  const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [busyId, setBusyId] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [expanded, setExpanded] = useState(false)
+  const [showSettings, setShowSettings] = useState(false)
+  const [shortcutProblems, setShortcutProblems] = useState<string[]>([])
+  const busyRef = useRef<string | null>(null)
+
+  // Estado inicial
+  useEffect(() => {
+    void (async () => {
+      const [s, sec] = await Promise.all([window.api.getSettings(), window.api.getSecretsStatus()])
+      setSettings(s)
+      setSecrets(sec)
+      if (!sec.hasGeminiKey) setShowSettings(true)
+    })()
+    const offs = [
+      window.api.onSettingsChanged(setSettings),
+      window.api.onWindowState((s) => setExpanded(s.expanded)),
+      window.api.onShortcutStatus(setShortcutProblems)
+    ]
+    return () => offs.forEach((off) => off())
+  }, [])
+
+  // Eventos de streaming vindos do processo principal
+  useEffect(() => {
+    return window.api.onStream((e: StreamEvent) => {
+      if (e.requestId !== busyRef.current) return
+      if (e.type === 'chunk') {
+        setMessages((ms) => ms.map((m) => (m.id === e.requestId ? { ...m, text: m.text + e.text } : m)))
+      } else if (e.type === 'notice') {
+        setNotice(e.text)
+      } else if (e.type === 'done') {
+        setMessages((ms) =>
+          ms.map((m) => (m.id === `u-${e.requestId}` ? { ...m, screenSent: e.screenSent } : m))
+        )
+        busyRef.current = null
+        setBusyId(null)
+        setNotice(null)
+      } else if (e.type === 'error') {
+        setMessages((ms) =>
+          ms.map((m) =>
+            m.id === e.requestId
+              ? { ...m, error: true, text: m.text ? `${m.text}\n\n⚠ ${e.message}` : e.message }
+              : m
+          )
+        )
+        busyRef.current = null
+        setBusyId(null)
+        setNotice(null)
+      }
+    })
+  }, [])
+
+  const send = useCallback(
+    (text: string) => {
+      if (busyRef.current) return
+      if (!secrets.hasGeminiKey) {
+        setShowSettings(true)
+        return
+      }
+      const requestId = newId()
+      busyRef.current = requestId
+      setBusyId(requestId)
+      setNotice(null)
+      setMessages((ms) => [
+        ...ms,
+        { id: `u-${requestId}`, role: 'user', text, screenSent: settings.sendScreen },
+        { id: requestId, role: 'assistant', text: '' }
+      ])
+      void window.api.send({ requestId, text })
+    },
+    [secrets.hasGeminiKey, settings.sendScreen]
+  )
+
+  const stop = () => {
+    if (busyRef.current) void window.api.stop(busyRef.current)
+  }
+
+  const newSession = async () => {
+    await window.api.newSession()
+    busyRef.current = null
+    setBusyId(null)
+    setNotice(null)
+    setMessages([])
+  }
+
+  const toggleScreen = async () => {
+    setSettings(await window.api.setSettings({ sendScreen: !settings.sendScreen }))
+  }
+
+  return (
+    <div className="app">
+      <TitleBar
+        settings={settings}
+        expanded={expanded}
+        onToggleScreen={toggleScreen}
+        onNewSession={newSession}
+        onOpenSettings={() => setShowSettings(true)}
+      />
+
+      {shortcutProblems.length > 0 && (
+        <div className="banner warn">
+          Atalho indisponível (outro app já usa): {shortcutProblems.join('; ')}
+        </div>
+      )}
+
+      {showSettings ? (
+        <SettingsPanel
+          settings={settings}
+          secrets={secrets}
+          onSecretsChange={setSecrets}
+          onClose={() => setShowSettings(false)}
+        />
+      ) : (
+        <>
+          <MessageList messages={messages} busyId={busyId} />
+          {notice && <div className="banner info">{notice}</div>}
+          <Composer busy={busyId !== null} screenOn={settings.sendScreen} onSend={send} onStop={stop} />
+        </>
+      )}
+    </div>
+  )
+}

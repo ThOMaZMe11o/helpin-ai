@@ -1,0 +1,85 @@
+import { BrowserWindow, screen, shell } from 'electron'
+import { join } from 'path'
+import { IPC } from '@shared/types'
+
+const COMPACT = { width: 420, height: 680 }
+const LARGE = { width: 820, height: 820 }
+const MARGIN = 16
+
+export class AppWindow {
+  readonly win: BrowserWindow
+  private expanded = false
+
+  constructor(hideFromCapture: boolean) {
+    const area = screen.getPrimaryDisplay().workArea
+    this.win = new BrowserWindow({
+      ...COMPACT,
+      x: area.x + area.width - COMPACT.width - MARGIN,
+      y: area.y + area.height - COMPACT.height - MARGIN,
+      minWidth: 340,
+      minHeight: 420,
+      frame: false,
+      backgroundColor: '#14161a',
+      show: false,
+      alwaysOnTop: true,
+      title: 'help.ai',
+      webPreferences: {
+        preload: join(__dirname, '../preload/index.js'),
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true
+      }
+    })
+
+    // Fica acima de tudo, inclusive de apps em tela cheia.
+    this.win.setAlwaysOnTop(true, 'screen-saver')
+    this.win.setContentProtection(hideFromCapture)
+
+    // Links externos abrem no navegador padrão; a janela nunca navega para fora.
+    this.win.webContents.setWindowOpenHandler(({ url }) => {
+      if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
+      return { action: 'deny' }
+    })
+    this.win.webContents.on('will-navigate', (e, url) => {
+      if (url !== this.win.webContents.getURL()) e.preventDefault()
+    })
+
+    this.win.once('ready-to-show', () => this.win.show())
+
+    const devUrl = process.env['ELECTRON_RENDERER_URL']
+    if (devUrl) void this.win.loadURL(devUrl)
+    else void this.win.loadFile(join(__dirname, '../renderer/index.html'))
+  }
+
+  setHideFromCapture(value: boolean): void {
+    this.win.setContentProtection(value)
+  }
+
+  /** Alterna entre o tamanho compacto e o grande (botão "aumentar/diminuir"). */
+  toggleSize(): void {
+    this.expanded = !this.expanded
+    const target = this.expanded ? LARGE : COMPACT
+    const b = this.win.getBounds()
+    const area = screen.getDisplayMatching(b).workArea
+    // Mantém o canto inferior direito no lugar e garante que cabe na tela.
+    const width = Math.min(target.width, area.width)
+    const height = Math.min(target.height, area.height)
+    const x = Math.max(area.x, Math.min(b.x + b.width - width, area.x + area.width - width))
+    const y = Math.max(area.y, Math.min(b.y + b.height - height, area.y + area.height - height))
+    this.win.setBounds({ x, y, width, height }, true)
+    this.win.webContents.send(IPC.windowState, { expanded: this.expanded })
+  }
+
+  /** Atalho global: mostra/foca a janela, ou esconde se já está em foco. */
+  toggleVisibility(): void {
+    const w = this.win
+    if (w.isVisible() && w.isFocused() && !w.isMinimized()) {
+      w.hide()
+      return
+    }
+    if (w.isMinimized()) w.restore()
+    w.show()
+    w.focus()
+    w.webContents.send(IPC.focusInput)
+  }
+}
