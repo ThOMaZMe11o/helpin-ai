@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import type { ChatMessage } from '@shared/types'
+import { APP_NAME, type ChatMessage } from '@shared/types'
 import Markdown from './Markdown'
 import { IconScreen } from './Icons'
 
@@ -29,7 +29,7 @@ export default function MessageList({ messages, busyId }: Props) {
         <div className="hint">
           <h2>Pergunte qualquer coisa</h2>
           <p>
-            Ao enviar, o help.ai olha a sua tela e responde com base no que você está fazendo.
+            Ao enviar, o {APP_NAME} olha a sua tela e responde com base no que você está fazendo.
             Você pode pausar isso pelo ícone de tela.
           </p>
         </div>

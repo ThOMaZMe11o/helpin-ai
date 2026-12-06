@@ -1,4 +1,4 @@
-# help.ai
+# helpin.ai
 
 Assistente de ajuda em uma janela flutuante, sempre acima das outras, que olha a sua tela
 quando você faz uma pergunta e responde com o Gemini.
@@ -33,7 +33,10 @@ Para trocar, edite `SHORTCUTS` em `src/shared/types.ts`.
 - **Tela só quando você pergunta:** ao enviar, o app captura o monitor onde a janela está,
   reduz para no máximo 1600 px de largura (JPEG) e manda junto com a pergunta.
   Com o ícone de tela pausado, só o texto vai.
-- **Janela fora do print:** a janela do help.ai é excluída da captura
+- **Ditado por voz** começa desativado. Em Configurações, marque **Ativar ditado por voz** e salve.
+  Clique no microfone ao lado da mensagem para gravar e clique novamente para transcrever.
+  O áudio é enviado ao Gemini e a transcrição entra no rascunho para você revisar e enviar.
+- **Janela fora do print:** a janela do helpin.ai é excluída da captura
   (`setContentProtection`). Efeito colateral: ela também não aparece em gravações e
   compartilhamentos de tela. Dá para desligar nas configurações.
 - **Chave de API:** guardada criptografada pelo Windows (safeStorage, ligada ao seu usuário),

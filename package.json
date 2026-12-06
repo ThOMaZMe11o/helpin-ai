@@ -1,13 +1,13 @@
 {
-  "name": "help-ai",
-  "productName": "help.ai",
+  "name": "helpin.ai",
+  "productName": "helpin.ai",
   "version": "0.1.0",
   "description": "Assistente de ajuda flutuante com IA que enxerga a tela",
   "main": "./out/main/index.js",
   "author": "you",
   "private": true,
   "scripts": {
-    "dev": "electron-vite dev",
+    "dev": "electron-vite dev --watch",
     "build": "electron-vite build",
     "start": "electron-vite preview",
     "typecheck": "tsc -p tsconfig.node.json --noEmit && tsc -p tsconfig.web.json --noEmit",
@@ -15,13 +15,14 @@
   },
   "build": {
     "appId": "ai.help.app",
-    "productName": "help.ai",
+    "productName": "helpin.ai",
     "files": [
       "out/**/*",
       "package.json"
     ],
     "win": {
-      "target": "nsis"
+      "target": "nsis",
+      "icon": "src/main/assets/logotype.png"
     }
   },
   "devDependencies": {

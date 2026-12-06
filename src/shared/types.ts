@@ -1,3 +1,6 @@
+export const APP_NAME = 'helpin.ai'
+
+export type Theme = 'light' | 'dark'
 export type Role = 'user' | 'assistant'
 
 export interface ChatMessage {
@@ -10,12 +13,15 @@ export interface ChatMessage {
 }
 
 export interface Settings {
+  theme: Theme
   model: string
   /** Contexto manual: fica fixo no início do prompt */
   userContext: string
   /** Enviar print da tela junto de cada pergunta */
   sendScreen: boolean
-  /** Esconde a janela do help.ai das capturas de tela (recomendado) */
+  /** Ativa o ditado pelo microfone no campo de mensagem. */
+  voiceInput: boolean
+  /** Esconde a janela do aplicativo das capturas de tela (recomendado) */
   hideFromCapture: boolean
   /** Provedor reserva usado quando o Gemini estoura o limite (opcional) */
   fallbackModel: string
@@ -32,6 +38,11 @@ export interface SendRequest {
   text: string
 }
 
+export type TranscriptionResult = { ok: true; text: string } | { ok: false; error: string }
+
+export const AUDIO_MIME_TYPE = 'audio/webm'
+export const MAX_AUDIO_BYTES = 2 * 1024 * 1024
+
 export type StreamEvent =
   | { requestId: string; type: 'chunk'; text: string }
   | { requestId: string; type: 'notice'; text: string }
@@ -39,9 +50,11 @@ export type StreamEvent =
   | { requestId: string; type: 'error'; message: string }
 
 export const DEFAULT_SETTINGS: Settings = {
+  theme: 'dark',
   model: 'gemini-3.7-flash',
   userContext: '',
   sendScreen: true,
+  voiceInput: false,
   hideFromCapture: true,
   fallbackModel: 'openrouter/free'
 }
@@ -54,6 +67,7 @@ export const SHORTCUTS = {
 /** Canais IPC */
 export const IPC = {
   send: 'chat:send',
+  transcribe: 'chat:transcribe',
   stop: 'chat:stop',
   stream: 'chat:stream',
   newSession: 'chat:new-session',
@@ -61,6 +75,7 @@ export const IPC = {
   setSettings: 'settings:set',
   settingsChanged: 'settings:changed',
   getSecretsStatus: 'secrets:status',
+  revealGeminiKey: 'secrets:reveal-gemini-key',
   setSecret: 'secrets:set',
   windowAction: 'window:action',
   windowState: 'window:state',

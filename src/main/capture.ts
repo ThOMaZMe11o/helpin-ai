@@ -11,7 +11,7 @@ const JPEG_QUALITY = 80
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 /**
- * Captura só o monitor onde a janela do help.ai está, reduzida e em JPEG
+ * Captura só o monitor onde a janela do helpin.ai está, reduzida e em JPEG
  * (menos tokens e envio mais rápido). Retorna null se falhar.
  */
 export async function captureActiveDisplay(

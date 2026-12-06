@@ -5,6 +5,7 @@ import {
   type SecretsStatus,
   type SendRequest,
   type StreamEvent,
+  type TranscriptionResult,
   type WindowAction
 } from '@shared/types'
 
@@ -18,11 +19,13 @@ function on<T>(channel: string, cb: (payload: T) => void): Unsubscribe {
 
 const api = {
   send: (req: SendRequest): Promise<void> => ipcRenderer.invoke(IPC.send, req),
+  transcribe: (audio: ArrayBuffer): Promise<TranscriptionResult> => ipcRenderer.invoke(IPC.transcribe, audio),
   stop: (requestId: string): Promise<void> => ipcRenderer.invoke(IPC.stop, requestId),
   newSession: (): Promise<void> => ipcRenderer.invoke(IPC.newSession),
   getSettings: (): Promise<Settings> => ipcRenderer.invoke(IPC.getSettings),
   setSettings: (patch: Partial<Settings>): Promise<Settings> => ipcRenderer.invoke(IPC.setSettings, patch),
   getSecretsStatus: (): Promise<SecretsStatus> => ipcRenderer.invoke(IPC.getSecretsStatus),
+  revealGeminiKey: (): Promise<string | null> => ipcRenderer.invoke(IPC.revealGeminiKey),
   setSecret: (
     kind: 'gemini' | 'openrouter',
     value: string

@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
-import { SHORTCUTS, type SecretsStatus, type Settings } from '@shared/types'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { APP_NAME, DEFAULT_SETTINGS, SHORTCUTS, type SecretsStatus, type Settings } from '@shared/types'
+import { IconEye, IconEyeOff, IconTrash } from './Icons'
 
 interface Props {
   settings: Settings
@@ -9,15 +10,24 @@ interface Props {
 }
 
 const pretty = (s: string) => s.replace('CommandOrControl', 'Ctrl')
-
 export default function SettingsPanel({ settings, secrets, onSecretsChange, onClose }: Props) {
   const [model, setModel] = useState(settings.model)
   const [fallbackModel, setFallbackModel] = useState(settings.fallbackModel)
   const [userContext, setUserContext] = useState(settings.userContext)
   const [hideFromCapture, setHideFromCapture] = useState(settings.hideFromCapture)
+  const [voiceInput, setVoiceInput] = useState(settings.voiceInput ?? DEFAULT_SETTINGS.voiceInput)
   const [geminiKey, setGeminiKey] = useState('')
+  const [revealedGeminiKey, setRevealedGeminiKey] = useState<string | null>(null)
+  const [geminiKeyError, setGeminiKeyError] = useState('')
   const [orKey, setOrKey] = useState('')
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const [pending, setPending] = useState(false)
+  const revealRequest = useRef<AbortController | null>(null)
+
+  const hideGeminiKey = useCallback(() => {
+    revealRequest.current?.abort()
+    setRevealedGeminiKey(null)
+  }, [])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
@@ -25,10 +35,51 @@ export default function SettingsPanel({ settings, secrets, onSecretsChange, onCl
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
-  const save = async () => {
+  useEffect(() => {
+    const hideWhenWindowIsHidden = () => {
+      if (document.hidden) hideGeminiKey()
+    }
+    document.addEventListener('visibilitychange', hideWhenWindowIsHidden)
+    return () => {
+      document.removeEventListener('visibilitychange', hideWhenWindowIsHidden)
+      revealRequest.current?.abort()
+    }
+  }, [hideGeminiKey])
+
+  const toggleGeminiKey = async () => {
+    if (revealedGeminiKey) {
+      hideGeminiKey()
+      return
+    }
+    if (typeof window.api.revealGeminiKey !== 'function') {
+      setGeminiKeyError(`Reabra o ${APP_NAME} para mostrar a chave salva.`)
+      return
+    }
+
+    const request = new AbortController()
+    revealRequest.current = request
+    setPending(true)
+    setGeminiKeyError('')
     try {
-      await window.api.setSettings({ model, fallbackModel, userContext, hideFromCapture })
+      const key = await window.api.revealGeminiKey()
+      if (request.signal.aborted) return
+      if (key) setRevealedGeminiKey(key)
+      else setGeminiKeyError('Não foi possível ler a chave salva.')
+    } catch {
+      if (!request.signal.aborted) setGeminiKeyError('Não foi possível mostrar a chave salva.')
+    } finally {
+      revealRequest.current = null
+      setPending(false)
+    }
+  }
+
+  const save = async () => {
+    setPending(true)
+    try {
+      const saved = await window.api.setSettings({ model, fallbackModel, userContext, hideFromCapture, voiceInput })
       if (geminiKey.trim()) {
+        hideGeminiKey()
+        setGeminiKeyError('')
         const r = await window.api.setSecret('gemini', geminiKey)
         if (!r.ok) throw new Error(r.error)
         onSecretsChange(r.status)
@@ -40,16 +91,39 @@ export default function SettingsPanel({ settings, secrets, onSecretsChange, onCl
         onSecretsChange(r.status)
         setOrKey('')
       }
-      setMsg({ ok: true, text: 'Salvo.' })
+      if (voiceInput && (saved.voiceInput !== true || typeof window.api.transcribe !== 'function')) {
+        setMsg({ ok: false, text: `Reinicie o ${APP_NAME} e ative o ditado por voz novamente.` })
+      } else {
+        setMsg({ ok: true, text: 'Salvo.' })
+      }
     } catch (err) {
       setMsg({ ok: false, text: (err as Error).message })
+    } finally {
+      setPending(false)
     }
   }
 
   const removeKey = async (kind: 'gemini' | 'openrouter') => {
-    const r = await window.api.setSecret(kind, '')
-    if (r.ok) onSecretsChange(r.status)
+    setPending(true)
+    if (kind === 'gemini') {
+      hideGeminiKey()
+      setGeminiKeyError('')
+    }
+    try {
+      const r = await window.api.setSecret(kind, '')
+      if (!r.ok) throw new Error(r.error)
+      onSecretsChange(r.status)
+      setMsg(null)
+    } catch (err) {
+      const text = (err as Error).message
+      if (kind === 'gemini') setGeminiKeyError(text)
+      else setMsg({ ok: false, text })
+    } finally {
+      setPending(false)
+    }
   }
+
+  const geminiKeyVisibilityLabel = revealedGeminiKey ? 'Ocultar chave do Gemini' : 'Mostrar chave do Gemini'
 
   return (
     <div className="settings">
@@ -66,20 +140,50 @@ export default function SettingsPanel({ settings, secrets, onSecretsChange, onCl
         </div>
       )}
 
+      {secrets.hasGeminiKey && (
+        <section className="gemini-key-card" aria-label="Chave da API do Gemini salva">
+          <div className="gemini-key-details">
+            <h3>Chave de API</h3>
+            <code className="gemini-key-value" aria-label={revealedGeminiKey ? undefined : 'Chave oculta'}>
+              {revealedGeminiKey ?? '••••••••••••'}
+            </code>
+          </div>
+          <div className="gemini-key-controls">
+            <button
+              type="button"
+              className="icon-btn"
+              title={geminiKeyVisibilityLabel}
+              aria-label={geminiKeyVisibilityLabel}
+              disabled={pending}
+              onClick={toggleGeminiKey}
+            >
+              {revealedGeminiKey ? <IconEyeOff /> : <IconEye />}
+            </button>
+            <button
+              type="button"
+              className="icon-btn gemini-key-delete"
+              title="Excluir chave do Gemini"
+              aria-label="Excluir chave do Gemini"
+              disabled={pending}
+              onClick={() => removeKey('gemini')}
+            >
+              <IconTrash />
+            </button>
+            <span className="gemini-key-status" role="img" aria-label="Chave em uso" title="Chave em uso" />
+          </div>
+          {geminiKeyError && <p className="bad" role="alert">{geminiKeyError}</p>}
+        </section>
+      )}
+
       <label>
-        Chave da API do Gemini {secrets.hasGeminiKey && <em>(salva)</em>}
+        {secrets.hasGeminiKey ? 'Trocar chave da API do Gemini' : 'Chave da API do Gemini'}
         <input
           type="password"
           value={geminiKey}
-          placeholder={secrets.hasGeminiKey ? '•••••••• (cole outra para trocar)' : 'Cole a chave do Google AI Studio'}
+          placeholder={secrets.hasGeminiKey ? 'Cole uma nova chave' : 'Cole a chave do Google AI Studio'}
           onChange={(e) => setGeminiKey(e.target.value)}
           autoComplete="off"
         />
-        {secrets.hasGeminiKey && (
-          <button className="link danger" onClick={() => removeKey('gemini')}>
-            remover chave
-          </button>
-        )}
       </label>
 
       <label>
@@ -104,8 +208,21 @@ export default function SettingsPanel({ settings, secrets, onSecretsChange, onCl
           checked={hideFromCapture}
           onChange={(e) => setHideFromCapture(e.target.checked)}
         />
-        Esconder a janela do help.ai das capturas de tela (recomendado)
+        Esconder a janela do {APP_NAME} das capturas de tela (recomendado)
       </label>
+
+      <div className="voice-setting">
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={voiceInput}
+            onChange={(e) => setVoiceInput(e.target.checked)}
+            aria-describedby="voice-input-help"
+          />
+          Ativar ditado por voz
+        </label>
+        <small id="voice-input-help">Ao finalizar a gravação, o Gemini transcreve o áudio no campo de mensagem.</small>
+      </div>
 
       <details>
         <summary>Provedor reserva (OpenRouter, opcional)</summary>
@@ -119,7 +236,7 @@ export default function SettingsPanel({ settings, secrets, onSecretsChange, onCl
             autoComplete="off"
           />
           {secrets.hasOpenRouterKey && (
-            <button className="link danger" onClick={() => removeKey('openrouter')}>
+            <button className="link danger" disabled={pending} onClick={() => removeKey('openrouter')}>
               remover chave
             </button>
           )}
@@ -144,7 +261,7 @@ export default function SettingsPanel({ settings, secrets, onSecretsChange, onCl
       </div>
 
       <div className="actions">
-        <button className="primary" onClick={save}>
+        <button className="primary" disabled={pending} onClick={save}>
           Salvar
         </button>
         {msg && <span className={msg.ok ? 'ok' : 'bad'}>{msg.text}</span>}

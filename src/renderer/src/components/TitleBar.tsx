@@ -1,20 +1,25 @@
 import type { Settings } from '@shared/types'
-import { SHORTCUTS } from '@shared/types'
+import { APP_NAME, SHORTCUTS } from '@shared/types'
+import penguin from '../assets/penguin.png'
 import {
   IconClose,
   IconExpand,
   IconGear,
   IconMin,
+  IconMoon,
   IconNew,
   IconScreen,
   IconScreenOff,
-  IconShrink
+  IconShrink,
+  IconSun
 } from './Icons'
 
 interface Props {
   settings: Settings
   expanded: boolean
+  changingTheme: boolean
   onToggleScreen: () => void
+  onToggleTheme: () => void
   onNewSession: () => void
   onOpenSettings: () => void
 }
@@ -24,16 +29,20 @@ const pretty = (s: string) => s.replace('CommandOrControl', 'Ctrl')
 export default function TitleBar({
   settings,
   expanded,
+  changingTheme,
   onToggleScreen,
+  onToggleTheme,
   onNewSession,
   onOpenSettings
 }: Props) {
   const screenOn = settings.sendScreen
+  const isLight = settings.theme === 'light'
+  const themeLabel = isLight ? 'Ativar modo escuro' : 'Ativar modo claro'
   return (
     <header className="titlebar">
       <div className="title">
-        <span className="dot" />
-        help.ai
+        <img className="title-logo" src={penguin} alt="" />
+        {APP_NAME}
       </div>
       <div className="controls">
         <button
@@ -49,6 +58,16 @@ export default function TitleBar({
         </button>
         <button className="icon-btn" onClick={onNewSession} title="Nova sessão (apaga a conversa)">
           <IconNew />
+        </button>
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={onToggleTheme}
+          title={themeLabel}
+          aria-label={themeLabel}
+          disabled={changingTheme}
+        >
+          {isLight ? <IconMoon /> : <IconSun />}
         </button>
         <button className="icon-btn" onClick={onOpenSettings} title="Configurações">
           <IconGear />

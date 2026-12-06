@@ -1,4 +1,5 @@
 import { GoogleGenAI } from '@google/genai'
+import { APP_NAME, AUDIO_MIME_TYPE } from '@shared/types'
 import type { CapturedImage } from './capture'
 import { History, type HistoryItem } from './history'
 
@@ -80,6 +81,23 @@ export async function generateGeminiText(
   return (res.text ?? '').trim()
 }
 
+export async function transcribeGemini(apiKey: string, audio: ArrayBuffer): Promise<string> {
+  const ai = new GoogleGenAI({ apiKey, httpOptions: { apiVersion: 'v1beta' } })
+  const response = await ai.models.generateContent({
+    model: 'gemini-3.5-transcribe',
+    contents: [{ inlineData: { mimeType: AUDIO_MIME_TYPE, data: Buffer.from(audio).toString('base64') } }],
+    config: { abortSignal: AbortSignal.timeout(45_000) }
+  })
+
+  const transcript = response.candidates?.[0]?.content?.parts
+    ?.map((part) => part.audioTranscription?.text)
+    .filter(Boolean)
+    .join(' ')
+    .trim()
+
+  return transcript || response.text?.trim() || ''
+}
+
 /** Provedor reserva (OpenRouter, formato compatível com OpenAI), sem streaming. */
 export async function askOpenRouter(input: ChatInput): Promise<string> {
   const messages: unknown[] = [{ role: 'system', content: input.system }]
@@ -100,7 +118,7 @@ export async function askOpenRouter(input: ChatInput): Promise<string> {
     headers: {
       Authorization: `Bearer ${input.apiKey}`,
       'Content-Type': 'application/json',
-      'X-Title': 'help.ai'
+      'X-Title': APP_NAME
     },
     body: JSON.stringify({ model: input.model, messages }),
     signal: input.signal

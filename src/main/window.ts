@@ -1,16 +1,19 @@
-import { BrowserWindow, screen, shell } from 'electron'
+import { BrowserWindow, nativeTheme, screen, shell } from 'electron'
 import { join } from 'path'
-import { IPC } from '@shared/types'
+import { APP_NAME, IPC, type Settings, type Theme } from '@shared/types'
+import appIcon from './assets/logotype.png?asset'
 
 const COMPACT = { width: 420, height: 680 }
 const LARGE = { width: 820, height: 820 }
 const MARGIN = 16
+const WINDOW_BACKGROUND = { light: '#f4f6fb', dark: '#14161a' }
 
 export class AppWindow {
   readonly win: BrowserWindow
   private expanded = false
 
-  constructor(hideFromCapture: boolean) {
+  constructor({ hideFromCapture, theme }: Pick<Settings, 'hideFromCapture' | 'theme'>) {
+    nativeTheme.themeSource = theme
     const area = screen.getPrimaryDisplay().workArea
     this.win = new BrowserWindow({
       ...COMPACT,
@@ -19,10 +22,11 @@ export class AppWindow {
       minWidth: 340,
       minHeight: 420,
       frame: false,
-      backgroundColor: '#14161a',
+      backgroundColor: WINDOW_BACKGROUND[theme],
       show: false,
       alwaysOnTop: true,
-      title: 'help.ai',
+      title: APP_NAME,
+      icon: appIcon,
       webPreferences: {
         preload: join(__dirname, '../preload/index.js'),
         contextIsolation: true,
@@ -53,6 +57,12 @@ export class AppWindow {
 
   setHideFromCapture(value: boolean): void {
     this.win.setContentProtection(value)
+  }
+
+  setTheme(theme: Theme): void {
+    if (nativeTheme.themeSource === theme) return
+    nativeTheme.themeSource = theme
+    this.win.setBackgroundColor(WINDOW_BACKGROUND[theme])
   }
 
   /** Alterna entre o tamanho compacto e o grande (botão "aumentar/diminuir"). */

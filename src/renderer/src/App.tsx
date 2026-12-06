@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
+  APP_NAME,
   DEFAULT_SETTINGS,
   type ChatMessage,
   type SecretsStatus,
@@ -26,6 +27,8 @@ export default function App() {
   const [notice, setNotice] = useState<string | null>(null)
   const [expanded, setExpanded] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
+  const [changingTheme, setChangingTheme] = useState(false)
+  const [themeError, setThemeError] = useState('')
   const [shortcutProblems, setShortcutProblems] = useState<string[]>([])
   const busyRef = useRef<string | null>(null)
 
@@ -112,15 +115,33 @@ export default function App() {
     setSettings(await window.api.setSettings({ sendScreen: !settings.sendScreen }))
   }
 
+  const toggleTheme = async () => {
+    const theme = settings.theme === 'light' ? 'dark' : 'light'
+    setChangingTheme(true)
+    setThemeError('')
+    try {
+      const saved = await window.api.setSettings({ theme })
+      if (saved.theme !== theme) setThemeError(`Reabra o ${APP_NAME} para trocar o tema.`)
+    } catch {
+      setThemeError('Não foi possível salvar o tema.')
+    } finally {
+      setChangingTheme(false)
+    }
+  }
+
   return (
     <div className="app">
       <TitleBar
         settings={settings}
         expanded={expanded}
+        changingTheme={changingTheme}
         onToggleScreen={toggleScreen}
+        onToggleTheme={toggleTheme}
         onNewSession={newSession}
         onOpenSettings={() => setShowSettings(true)}
       />
+
+      {themeError && <div className="banner warn" role="alert">{themeError}</div>}
 
       {shortcutProblems.length > 0 && (
         <div className="banner warn">
@@ -139,7 +160,13 @@ export default function App() {
         <>
           <MessageList messages={messages} busyId={busyId} />
           {notice && <div className="banner info">{notice}</div>}
-          <Composer busy={busyId !== null} screenOn={settings.sendScreen} onSend={send} onStop={stop} />
+          <Composer
+            busy={busyId !== null}
+            screenOn={settings.sendScreen}
+            voiceInput={settings.voiceInput}
+            onSend={send}
+            onStop={stop}
+          />
         </>
       )}
     </div>

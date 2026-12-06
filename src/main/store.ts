@@ -26,7 +26,8 @@ export class SettingsStore {
   private file = userFile('settings.json')
 
   constructor() {
-    this.data = { ...DEFAULT_SETTINGS, ...readJson<Partial<Settings>>(this.file, {}) }
+    const saved = readJson<Partial<Settings>>(this.file, {})
+    this.data = { ...DEFAULT_SETTINGS, ...saved, theme: saved?.theme === 'light' ? 'light' : 'dark' }
   }
 
   get(): Settings {
@@ -35,13 +36,15 @@ export class SettingsStore {
 
   update(patch: Partial<Settings>): Settings {
     const next: Settings = { ...this.data }
+    if (patch.theme === 'light' || patch.theme === 'dark') next.theme = patch.theme
     if (typeof patch.model === 'string' && patch.model.trim()) next.model = patch.model.trim()
     if (typeof patch.fallbackModel === 'string') next.fallbackModel = patch.fallbackModel.trim()
     if (typeof patch.userContext === 'string') next.userContext = patch.userContext.slice(0, 8000)
     if (typeof patch.sendScreen === 'boolean') next.sendScreen = patch.sendScreen
+    if (typeof patch.voiceInput === 'boolean') next.voiceInput = patch.voiceInput
     if (typeof patch.hideFromCapture === 'boolean') next.hideFromCapture = patch.hideFromCapture
-    this.data = next
     writeFileSync(this.file, JSON.stringify(next, null, 2), 'utf8')
+    this.data = next
     return this.get()
   }
 }
