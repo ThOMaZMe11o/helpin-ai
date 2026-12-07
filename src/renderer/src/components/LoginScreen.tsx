@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import type { AuthAccount } from '@shared/types'
 import penguin from '../assets/penguin.png'
 import { IconEye, IconEyeOff } from './Icons'
+import PasswordRecovery from './PasswordRecovery'
 
 interface Props {
   onSignIn: (account: AuthAccount) => void
@@ -9,6 +10,7 @@ interface Props {
 
 export default function LoginScreen({ onSignIn }: Props) {
   const [creatingAccount, setCreatingAccount] = useState(false)
+  const [recovering, setRecovering] = useState(false)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -54,6 +56,14 @@ export default function LoginScreen({ onSignIn }: Props) {
   const title = creatingAccount ? 'Criar conta' : 'Entrar no helpin.ai'
   const visibilityLabel = showPassword ? 'Ocultar senha' : 'Mostrar senha'
 
+  if (recovering) {
+    return <PasswordRecovery initialEmail={email} onReturn={(recoveryEmail, changed) => {
+      setEmail(recoveryEmail)
+      setRecovering(false)
+      setFeedback(changed ? { error: false, message: 'Senha atualizada. Entre com sua nova senha.' } : null)
+    }} />
+  }
+
   return (
     <main className="login" aria-labelledby="login-title">
       <div className="login-content">
@@ -97,6 +107,14 @@ export default function LoginScreen({ onSignIn }: Props) {
             </button>
           </div>
           {creatingAccount && <small id="login-password-help">Use pelo menos 8 caracteres.</small>}
+          {!creatingAccount && (
+            <button type="button" className="link login-forgot" disabled={pending} onClick={() => {
+              setPassword('')
+              setShowPassword(false)
+              setFeedback(null)
+              setRecovering(true)
+            }}>Esqueci minha senha</button>
+          )}
 
           {feedback && <p className={feedback.error ? 'bad' : 'ok'} role={feedback.error ? 'alert' : 'status'}>{feedback.message}</p>}
 

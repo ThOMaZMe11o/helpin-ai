@@ -1,14 +1,23 @@
 import { createHash } from 'node:crypto'
-import { createClient, isAuthRetryableFetchError, type AuthError, type Session, type SupabaseClient } from '@supabase/supabase-js'
-import type { AuthAccount, AuthCredentials, AuthResult } from '@shared/types'
+import { createClient, isAuthRetryableFetchError, type AuthError, type Session, type SupabaseClient, type User } from '@supabase/supabase-js'
+import { DISPLAY_NAME_MAX_LENGTH, type AuthAccount, type AuthCredentials, type AuthFailure, type AuthOperationResult } from '@shared/types'
 import { SESSION_DURATION_MS, SessionStore } from './sessionStore'
 
-export interface VerifiedAccount extends AuthAccount {
+export interface VerifiedAccount extends Omit<AuthAccount, 'plansUrl'> {
   profileKey: string
 }
 
 type AuthAction = 'signIn' | 'signUp'
-type VerifiedResult = Extract<AuthResult, { ok: false }> | { ok: true; account: VerifiedAccount | null }
+type VerifiedResult = AuthFailure | { ok: true; account: VerifiedAccount | null }
+type VerifiedUpdate = AuthFailure | { ok: true; account: VerifiedAccount }
+
+const MISSING_CONFIG: AuthFailure = { ok: false, error: 'O Supabase ainda precisa ser configurado para habilitar o acesso.' }
+
+function readEmail(input: unknown): string | null {
+  if (typeof input !== 'string') return null
+  const email = input.trim()
+  return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null
+}
 
 function getConfiguration() {
   const projectUrl = import.meta.env.MAIN_VITE_SUPABASE_URL?.trim()
@@ -28,13 +37,10 @@ function getConfiguration() {
 
 function readCredentials(input: unknown, action: AuthAction): AuthCredentials | null {
   if (!input || typeof input !== 'object' || !('email' in input) || !('password' in input)) return null
-  if (typeof input.email !== 'string' || typeof input.password !== 'string') return null
-
-  const email = input.email.trim()
+  const email = readEmail(input.email)
   const password = input.password
   const minLength = action === 'signUp' ? 8 : 1
-  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return null
-  if (password.length < minLength || password.length > 256) return null
+  if (!email || typeof password !== 'string' || password.length < minLength || password.length > 256) return null
   return { email, password }
 }
 
@@ -53,6 +59,7 @@ export class SupabaseAuth {
   private readonly configuration = getConfiguration()
   private readonly storage = this.configuration ? new SessionStore(this.configuration.url) : null
   private client?: SupabaseClient
+  private recovery?: { client: SupabaseClient; expiresAt: number }
   private active?: { expiresAt: number }
   private expiryTimer?: NodeJS.Timeout
 
@@ -69,7 +76,7 @@ export class SupabaseAuth {
       throw new Error('Não foi possível restaurar a sessão agora.')
     }
 
-    const account = this.verifiedAccount(data.session)
+    const account = this.verifiedAccount(data.session?.user)
     if (!account || !data.session || saved.expiresAt <= Date.now()) {
       await this.signOut()
       return null
@@ -81,13 +88,12 @@ export class SupabaseAuth {
 
   async authenticate(input: unknown, action: AuthAction): Promise<VerifiedResult> {
     const config = this.configuration
-    if (!config) {
-      return { ok: false, error: 'O Supabase ainda precisa ser configurado para habilitar o acesso.' }
-    }
+    if (!config) return MISSING_CONFIG
 
     const credentials = readCredentials(input, action)
     if (!credentials) return { ok: false, error: 'Confira o e-mail e o tamanho da senha.' }
 
+    await this.cancelPasswordReset()
     const client = this.client ??= this.createClient(config)
     const { data, error } = action === 'signUp'
       ? await client.auth.signUp(credentials)
@@ -96,13 +102,100 @@ export class SupabaseAuth {
     if (error) return { ok: false, error: authError(error) }
     if (!data.session && action === 'signUp') return { ok: true, account: null }
 
-    const account = this.verifiedAccount(data.session)
+    const account = this.verifiedAccount(data.session?.user)
     if (!account || !data.session) {
       return { ok: false, error: 'O serviço de autenticação não retornou uma conta válida.' }
     }
 
     await this.startSession(data.session, Date.now() + SESSION_DURATION_MS)
     return { ok: true, account }
+  }
+
+  async updateDisplayName(name: unknown): Promise<VerifiedUpdate> {
+    const client = this.client
+    if (!client || !this.isActive()) return { ok: false, error: 'Entre na sua conta novamente.' }
+    if (typeof name !== 'string' || name.trim().length > DISPLAY_NAME_MAX_LENGTH || /[\r\n]/.test(name)) {
+      return { ok: false, error: `Use até ${DISPLAY_NAME_MAX_LENGTH} caracteres no nome.` }
+    }
+
+    const { data, error } = await client.auth.updateUser({ data: { display_name: name.trim() || null } })
+    if (error) return { ok: false, error: 'Não foi possível salvar seu nome. Tente novamente.' }
+    const account = this.verifiedAccount(data.user)
+    return account && this.client === client && this.isActive()
+      ? { ok: true, account }
+      : { ok: false, error: 'Entre na sua conta novamente.' }
+  }
+
+  async sendPasswordReset(input: unknown): Promise<AuthOperationResult> {
+    const config = this.configuration
+    if (!config) return MISSING_CONFIG
+    const email = readEmail(input)
+    if (!email) return { ok: false, error: 'Digite um e-mail válido.' }
+
+    await this.cancelPasswordReset()
+    const client = this.client ??= this.createClient(config)
+    const { error } = await client.auth.resetPasswordForEmail(email)
+    if (!error || error.code === 'user_not_found') return { ok: true }
+    if (error.status === 429 || error.code === 'over_email_send_rate_limit') {
+      return { ok: false, error: 'Aguarde um pouco antes de solicitar outro código.' }
+    }
+    if (error.code === 'email_address_not_authorized') {
+      return { ok: false, error: 'Este e-mail ainda não está autorizado a receber mensagens deste projeto Supabase.' }
+    }
+    return { ok: false, error: 'Não foi possível enviar o código. Tente novamente.' }
+  }
+
+  async verifyRecoveryCode(input: unknown, token: unknown): Promise<AuthOperationResult> {
+    const config = this.configuration
+    if (!config) return MISSING_CONFIG
+    const email = readEmail(input)
+    if (!email || typeof token !== 'string' || !/^\d{6,10}$/.test(token)) {
+      return { ok: false, error: 'Digite o código numérico que recebeu no e-mail.' }
+    }
+
+    await this.cancelPasswordReset()
+    const client = this.createClient(config, false)
+    try {
+      const { data, error } = await client.auth.verifyOtp({ email, token, type: 'recovery' })
+      if (error?.status === 429) return { ok: false, error: authError(error) }
+      if (error && (isAuthRetryableFetchError(error) || (error.status ?? 0) >= 500)) {
+        return { ok: false, error: 'Não foi possível verificar o código. Tente novamente.' }
+      }
+      if (error || !data.session || data.session.user.email?.toLowerCase() !== email.toLowerCase()) {
+        return { ok: false, error: 'Código inválido ou expirado. Confira o e-mail ou solicite outro código.' }
+      }
+      const { expires_at, expires_in } = data.session
+      this.recovery = { client, expiresAt: (expires_at ?? Date.now() / 1000 + expires_in) * 1000 }
+      return { ok: true }
+    } finally {
+      if (this.recovery?.client !== client) await client.auth.dispose().catch(() => {})
+    }
+  }
+
+  async resetPassword(password: unknown): Promise<AuthOperationResult> {
+    const recovery = this.recovery
+    if (!recovery || recovery.expiresAt <= Date.now()) {
+      await this.cancelPasswordReset()
+      return { ok: false, error: 'A recuperação expirou. Solicite outro código.' }
+    }
+    if (typeof password !== 'string' || password.length < 8 || password.length > 256) {
+      return { ok: false, error: 'Use uma senha com pelo menos 8 caracteres.' }
+    }
+
+    const { error } = await recovery.client.auth.updateUser({ password })
+    if (error?.code === 'same_password') return { ok: false, error: 'Escolha uma senha diferente da anterior.' }
+    if (error?.code === 'weak_password') return { ok: false, error: authError(error) }
+    if (error) return { ok: false, error: 'Não foi possível redefinir a senha. Tente novamente.' }
+
+    this.discardSavedSession()
+    await this.cancelPasswordReset()
+    return { ok: true }
+  }
+
+  async cancelPasswordReset(): Promise<void> {
+    const recovery = this.recovery
+    this.recovery = undefined
+    if (recovery) await this.disposeSession(recovery.client)
   }
 
   async signOut(): Promise<void> {
@@ -118,11 +211,17 @@ export class SupabaseAuth {
     return false
   }
 
-  private verifiedAccount(session: Session | null): VerifiedAccount | null {
-    const user = session?.user
+  private verifiedAccount(user: User | null | undefined): VerifiedAccount | null {
     if (!this.configuration || !user?.id || !user.email) return null
     const profileKey = createHash('sha256').update(`${this.configuration.url}\n${user.id}`).digest('hex')
-    return { profileKey, email: user.email }
+    const displayName = user.user_metadata?.display_name
+    const plan = user.app_metadata?.plan
+    return {
+      profileKey,
+      email: user.email,
+      displayName: typeof displayName === 'string' ? displayName.trim().slice(0, DISPLAY_NAME_MAX_LENGTH) : '',
+      plan: plan === 'standard' || plan === 'premium' ? plan : 'free'
+    }
   }
 
   private async startSession(session: Session, expiresAt: number): Promise<void> {
@@ -170,8 +269,10 @@ export class SupabaseAuth {
     this.client = undefined
     this.resetExpiry()
     this.onSessionEnded()
-    if (!client) return
+    if (client) await this.disposeSession(client)
+  }
 
+  private async disposeSession(client: SupabaseClient): Promise<void> {
     try {
       await client.auth.signOut({ scope: 'local' })
     } catch {
@@ -180,9 +281,9 @@ export class SupabaseAuth {
     await client.auth.dispose().catch(() => {})
   }
 
-  private createClient(config: NonNullable<ReturnType<typeof getConfiguration>>): SupabaseClient {
+  private createClient(config: NonNullable<ReturnType<typeof getConfiguration>>, autoRefreshToken = true): SupabaseClient {
     const client = createClient(config.url, config.key, {
-      auth: { persistSession: false, autoRefreshToken: true, detectSessionInUrl: false },
+      auth: { persistSession: false, autoRefreshToken, detectSessionInUrl: false },
       global: {
         fetch: (input, init) => fetch(input, {
           ...init,

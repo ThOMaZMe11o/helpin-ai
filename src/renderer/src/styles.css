@@ -104,9 +104,11 @@ body {
 .login-password input { padding-right: 45px; }
 .login-password .icon-btn { position: absolute; inset: 7px 6px auto auto; }
 .login-form .primary { min-height: 42px; margin-top: 8px; font-weight: 600; }
+.login-form .login-forgot { justify-self: end; font-size: 13px; }
 .login button:disabled { opacity: 0.5; cursor: default; }
 .login-switch { margin: 18px 0 0; font-size: 13px; text-align: center; }
 .login-switch button { font-weight: 600; }
+.recovery-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 16px; }
 .login-status { align-self: center; text-align: center; }
 .restore-session { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
 
@@ -114,8 +116,18 @@ body {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px 12px;
   padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel);
 }
-.account-settings strong { display: block; font-size: 12px; }
 .account-settings p { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+.account-identity { min-width: 0; }
+.account-name { display: flex; align-items: center; gap: 3px; }
+.account-name strong { min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
+.account-name .icon-btn { flex: none; width: 25px; height: 25px; }
+.account-name .icon-btn svg { width: 13px; height: 13px; }
+.account-email { font-size: 12px; }
+.account-name-form { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: 5px; }
+.account-name-form input { width: 100%; min-width: 0; }
+.account-name-form button { font-size: 12px; }
+.account-name-form .primary { padding: 4px 8px; }
+.account-name-form .link { align-self: center; }
 .account-avatar {
   position: relative; display: grid; place-items: center; width: 50px; height: 50px; padding: 0;
   border: 1px solid var(--border); border-radius: 50%; background: var(--info-bg); color: var(--info-text);
@@ -131,8 +143,17 @@ body {
 }
 .account-avatar-action svg { width: 11px; height: 11px; }
 .account-photo-remove { margin-top: 2px; font-size: 12px; }
-.account-sign-out { align-self: center; }
-.account-settings .account-photo-error { grid-column: 1 / -1; color: var(--error-text); font-size: 12px; }
+.account-settings .account-sign-out { align-self: center; color: var(--muted); font-size: 12px; }
+.account-settings .account-sign-out:is(:hover, :focus-visible) { color: var(--text); }
+.account-plan {
+  grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 4px 12px; padding-top: 9px; border-top: 1px solid var(--border); font-size: 12px;
+}
+.account-plan div { display: flex; align-items: center; gap: 7px; color: var(--muted); }
+.account-plan strong { padding: 2px 8px; border-radius: 999px; color: var(--info-text); background: var(--info-bg); }
+.account-plan a { text-decoration: none; }
+.account-plan a:is(:hover, :focus-visible) { text-decoration: underline; }
+.account-settings .account-error { grid-column: 1 / -1; color: var(--error-text); font-size: 12px; }
 
 @media (max-width: 375px) {
   .titlebar { padding-left: 8px; }

@@ -35,6 +35,14 @@ No Supabase, mantenha o provedor de e-mail habilitado. Para cadastro público co
 configure o endereço de retorno do projeto e um serviço SMTP. O envio padrão do Supabase é limitado
 a endereços da equipe do projeto. [Configuração de redirecionamento](https://supabase.com/docs/guides/auth/redirect-urls) · [Configuração de SMTP](https://supabase.com/docs/guides/auth/auth-smtp)
 
+Para habilitar **Esqueci minha senha**, cole o [modelo de recuperação](supabase/templates/reset-password.html)
+em **Authentication → Email → Reset password** no painel do Supabase. Use o assunto **Redefina sua senha
+do helpin.ai**. O aplicativo verifica o código `{{ .Token }}` recebido por e-mail antes de permitir a troca.
+
+O cartão **Conta** mostra o nome de exibição e o plano vinculado à conta. Contas sem `app_metadata.plan`
+recebem o plano Free. Defina `MAIN_VITE_PLANS_URL` no `.env.local` antes do build do instalador para apontar
+**Ver planos** para a página publicada. Em desenvolvimento, o atalho usa a página do `npm run web:dev`.
+
 ## Landing page
 
 A landing page usa React com Vite e fica em `web/`. Execute `npm run web:dev` na raiz para abrir a prévia local.

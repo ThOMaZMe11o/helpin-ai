@@ -26,6 +26,7 @@ export const IconScreenOff = make(
   </>
 )
 export const IconNew = make(<path d="M12 5v14M5 12h14" />)
+export const IconEdit = make(<path d="m15 5 4 4M4 20l4-.8L20 7a2.8 2.8 0 0 0-4-4L4.8 15z" />)
 export const IconSun = make(
   <>
     <circle cx="12" cy="12" r="4" />

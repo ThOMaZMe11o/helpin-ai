@@ -40,8 +40,15 @@ export interface SendRequest {
 
 export type TranscriptionResult = { ok: true; text: string } | { ok: false; error: string }
 
+export const PLAN_LABELS = { free: 'Free', standard: 'Standard', premium: 'Premium' } as const
+export type Plan = keyof typeof PLAN_LABELS
+export const DISPLAY_NAME_MAX_LENGTH = 60
+
 export interface AuthAccount {
   email: string
+  displayName: string
+  plan: Plan
+  plansUrl: string | null
 }
 
 export interface AuthCredentials {
@@ -49,7 +56,10 @@ export interface AuthCredentials {
   password: string
 }
 
-export type AuthResult = { ok: true; account: AuthAccount | null } | { ok: false; error: string }
+export type AuthFailure = { ok: false; error: string }
+export type AuthResult = { ok: true; account: AuthAccount | null } | AuthFailure
+export type AccountUpdateResult = { ok: true; account: AuthAccount } | AuthFailure
+export type AuthOperationResult = { ok: true } | AuthFailure
 
 export const PROFILE_PHOTO_SIZE = 160
 
@@ -84,6 +94,11 @@ export const IPC = {
   signUp: 'auth:sign-up',
   signOut: 'auth:sign-out',
   accountChanged: 'auth:account-changed',
+  sendPasswordReset: 'auth:send-password-reset',
+  verifyRecoveryCode: 'auth:verify-recovery-code',
+  resetPassword: 'auth:reset-password',
+  cancelPasswordReset: 'auth:cancel-password-reset',
+  updateDisplayName: 'profile:update-display-name',
   getProfilePhoto: 'profile:get-photo',
   setProfilePhoto: 'profile:set-photo',
   send: 'chat:send',

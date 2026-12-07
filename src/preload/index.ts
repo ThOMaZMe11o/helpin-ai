@@ -1,8 +1,10 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import {
   IPC,
+  type AccountUpdateResult,
   type AuthAccount,
   type AuthCredentials,
+  type AuthOperationResult,
   type AuthResult,
   type Settings,
   type SecretsStatus,
@@ -26,6 +28,11 @@ const api = {
   signUp: (credentials: AuthCredentials): Promise<AuthResult> => ipcRenderer.invoke(IPC.signUp, credentials),
   signOut: (): Promise<void> => ipcRenderer.invoke(IPC.signOut),
   onAccountChanged: (cb: (account: AuthAccount | null) => void): Unsubscribe => on(IPC.accountChanged, cb),
+  sendPasswordReset: (email: string): Promise<AuthOperationResult> => ipcRenderer.invoke(IPC.sendPasswordReset, email),
+  verifyRecoveryCode: (email: string, token: string): Promise<AuthOperationResult> => ipcRenderer.invoke(IPC.verifyRecoveryCode, email, token),
+  resetPassword: (password: string): Promise<AuthOperationResult> => ipcRenderer.invoke(IPC.resetPassword, password),
+  cancelPasswordReset: (): Promise<AuthOperationResult> => ipcRenderer.invoke(IPC.cancelPasswordReset),
+  updateDisplayName: (name: string): Promise<AccountUpdateResult> => ipcRenderer.invoke(IPC.updateDisplayName, name),
   getProfilePhoto: (): Promise<string | null> => ipcRenderer.invoke(IPC.getProfilePhoto),
   setProfilePhoto: (photo: string | null): Promise<string | null> => ipcRenderer.invoke(IPC.setProfilePhoto, photo),
   send: (req: SendRequest): Promise<void> => ipcRenderer.invoke(IPC.send, req),

@@ -6,6 +6,9 @@ import {
   IPC,
   MAX_AUDIO_BYTES,
   SHORTCUTS,
+  type AccountUpdateResult,
+  type AuthAccount,
+  type AuthOperationResult,
   type AuthResult,
   type Settings,
   type SendRequest,
@@ -47,6 +50,19 @@ interface ActiveProfile {
   lifetime: AbortController
 }
 
+function getPlansUrl(): string | null {
+  const configured = import.meta.env.MAIN_VITE_PLANS_URL?.trim()
+  if (!configured) return app.isPackaged ? null : 'http://127.0.0.1:5173/planos/'
+  try {
+    const url = new URL(configured)
+    const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+    if (url.username || url.password) return null
+    return url.protocol === 'https:' || (!app.isPackaged && local && url.protocol === 'http:') ? url.href : null
+  } catch {
+    return null
+  }
+}
+
 app.whenReady().then(() => {
   const lockedSettings = { ...new SettingsStore().get(), hideFromCapture: true }
   const win = new AppWindow(lockedSettings)
@@ -56,6 +72,8 @@ app.whenReady().then(() => {
   let profile: ActiveProfile | null = null
   let authPending = false
   let restoring: Promise<void> | null = null
+  const plansUrl = getPlansUrl()
+  const accountView = ({ email, displayName, plan }: VerifiedAccount): AuthAccount => ({ email, displayName, plan, plansUrl })
 
   const trustedFrame = (event: IpcMainInvokeEvent) =>
     event.sender === webContents && event.senderFrame === webContents.mainFrame
@@ -127,10 +145,27 @@ app.whenReady().then(() => {
       if (!result.account) return { ok: true, account: null }
 
       openProfile(result.account)
-      return { ok: true, account: { email: result.account.email } }
+      return { ok: true, account: accountView(result.account) }
     } catch {
       await auth.signOut().catch(() => {})
       return { ok: false, error: 'Não foi possível abrir a conta. Tente novamente.' }
+    } finally {
+      authPending = false
+    }
+  }
+
+  const recoverPassword = async (
+    event: IpcMainInvokeEvent,
+    operation: () => Promise<AuthOperationResult>
+  ): Promise<AuthOperationResult> => {
+    if (!trustedFrame(event) || profile || authPending || restoring) {
+      return { ok: false, error: 'Aguarde a operação atual para continuar.' }
+    }
+    authPending = true
+    try {
+      return await operation()
+    } catch {
+      return { ok: false, error: 'Não foi possível continuar a recuperação. Tente novamente.' }
     } finally {
       authPending = false
     }
@@ -159,7 +194,7 @@ app.whenReady().then(() => {
       restoring ??= restoreProfile().finally(() => { restoring = null })
       await restoring
     }
-    return profile ? { email: profile.account.email } : null
+    return profile ? accountView(profile.account) : null
   })
   ipcMain.handle(IPC.signIn, (event, credentials: unknown) => authenticate(event, credentials, 'signIn'))
   ipcMain.handle(IPC.signUp, (event, credentials: unknown) => authenticate(event, credentials, 'signUp'))
@@ -171,6 +206,29 @@ app.whenReady().then(() => {
     } finally {
       authPending = false
     }
+  })
+
+  ipcMain.handle(IPC.sendPasswordReset, (event, email: unknown) =>
+    recoverPassword(event, () => auth.sendPasswordReset(email)))
+  ipcMain.handle(IPC.verifyRecoveryCode, (event, email: unknown, token: unknown) =>
+    recoverPassword(event, () => auth.verifyRecoveryCode(email, token)))
+  ipcMain.handle(IPC.resetPassword, (event, password: unknown) =>
+    recoverPassword(event, () => auth.resetPassword(password)))
+  ipcMain.handle(IPC.cancelPasswordReset, (event) => recoverPassword(event, async () => {
+    await auth.cancelPasswordReset()
+    return { ok: true }
+  }))
+  ipcMain.handle(IPC.updateDisplayName, async (event, name: unknown): Promise<AccountUpdateResult> => {
+    const current = requireProfile(event)
+    const result = await auth.updateDisplayName(name)
+    if (!result.ok) return result
+    if (current !== profile || result.account.profileKey !== current.account.profileKey) {
+      return { ok: false, error: 'Entre na sua conta novamente.' }
+    }
+    current.account = result.account
+    const account = accountView(result.account)
+    webContents.send(IPC.accountChanged, account)
+    return { ok: true, account }
   })
 
   ipcMain.handle(IPC.getProfilePhoto, (event) => requireProfile(event).photo.get())
