@@ -248,6 +248,15 @@ app.whenReady().then(() => {
     return { ok: true, state: result.state }
   })
 
+  ipcMain.handle(IPC.listSupportRequests, (event) => {
+    requireProfile(event)
+    return auth.listSupportRequests()
+  })
+  ipcMain.handle(IPC.sendSupportRequest, (event, id: unknown, message: unknown) => {
+    requireProfile(event)
+    return auth.sendSupportRequest(id, message)
+  })
+
   ipcMain.handle(IPC.sendPasswordReset, (event, email: unknown) =>
     recoverPassword(event, () => auth.sendPasswordReset(email)))
   ipcMain.handle(IPC.verifyRecoveryCode, (event, email: unknown, token: unknown) =>

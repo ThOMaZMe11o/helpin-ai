@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto'
 import { createClient, FunctionsHttpError, isAuthRetryableFetchError, type AuthError, type Session, type SupabaseClient, type User } from '@supabase/supabase-js'
 import {
-  DISPLAY_NAME_MAX_LENGTH, type AuthAccount, type AuthCredentials, type AuthFailure,
-  type AuthOperationResult, type BillingRequest, type BillingResult
+  DISPLAY_NAME_MAX_LENGTH, MAX_SUPPORT_MESSAGE_LENGTH, type AuthAccount, type AuthCredentials, type AuthFailure,
+  type AuthOperationResult, type BillingRequest, type BillingResult, type SupportListResult, type SupportRequest,
+  type SupportSendResult
 } from '@shared/types'
 import { SESSION_DURATION_MS, SessionStore } from './sessionStore'
 
@@ -16,6 +17,8 @@ type VerifiedResult = AuthFailure | { ok: true; account: VerifiedAccount | null 
 type VerifiedUpdate = AuthFailure | { ok: true; account: VerifiedAccount }
 
 const MISSING_CONFIG: AuthFailure = { ok: false, error: 'O Supabase ainda precisa ser configurado para habilitar o acesso.' }
+const SUPPORT_SIGN_IN: AuthFailure = { ok: false, error: 'Entre na sua conta para falar com o suporte.' }
+const SUPPORT_FIELDS = 'id,message,response,created_at'
 
 function readEmail(input: unknown): string | null {
   if (typeof input !== 'string') return null
@@ -151,6 +154,39 @@ export class SupabaseAuth {
     if (!client || !this.isActive()) return null
     const { data, error } = await client.auth.getUser()
     return !error && this.client === client && this.isActive() ? this.verifiedAccount(data.user) : null
+  }
+
+  async listSupportRequests(): Promise<SupportListResult> {
+    const client = this.client
+    if (!client || !this.isActive()) return SUPPORT_SIGN_IN
+    const { data, error } = await client.from('support_requests').select(SUPPORT_FIELDS)
+      .order('created_at', { ascending: false }).limit(20)
+    if (client !== this.client || !this.isActive()) return SUPPORT_SIGN_IN
+    if (error) return { ok: false, error: 'Não foi possível carregar suas solicitações. Tente novamente.' }
+    return { ok: true, requests: data }
+  }
+
+  async sendSupportRequest(id: unknown, input: unknown): Promise<SupportSendResult> {
+    const client = this.client
+    if (!client || !this.isActive()) return SUPPORT_SIGN_IN
+    if (typeof id !== 'string' || !/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i.test(id)) {
+      return { ok: false, error: 'Não foi possível preparar a solicitação. Tente novamente.' }
+    }
+    const message = typeof input === 'string' ? input.trim() : ''
+    if (!message || message.length > MAX_SUPPORT_MESSAGE_LENGTH) {
+      return { ok: false, error: `Escreva uma dúvida de até ${MAX_SUPPORT_MESSAGE_LENGTH} caracteres.` }
+    }
+
+    let result = await client.from('support_requests').insert({ id, message }).select(SUPPORT_FIELDS).single<SupportRequest>()
+    if (result.error?.code === '23505' && client === this.client && this.isActive()) {
+      // A retry can arrive after the original insert succeeded but its response was lost.
+      result = await client.from('support_requests').select(SUPPORT_FIELDS).eq('id', id).single<SupportRequest>()
+    }
+    if (client !== this.client || !this.isActive()) return SUPPORT_SIGN_IN
+    if (result.error || result.data?.message !== message) {
+      return { ok: false, error: 'Não foi possível enviar sua dúvida. Tente novamente.' }
+    }
+    return { ok: true, request: result.data }
   }
 
   async sendPasswordReset(input: unknown): Promise<AuthOperationResult> {

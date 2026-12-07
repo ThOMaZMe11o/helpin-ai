@@ -66,6 +66,18 @@ export type BillingState = {
 }
 export type BillingResult = { ok: true; state: BillingState; url?: string } | AuthFailure
 
+export const MAX_SUPPORT_MESSAGE_LENGTH = 3000
+
+export interface SupportRequest {
+  id: string
+  message: string
+  response: string | null
+  created_at: string
+}
+
+export type SupportListResult = { ok: true; requests: SupportRequest[] } | AuthFailure
+export type SupportSendResult = { ok: true; request: SupportRequest } | AuthFailure
+
 export interface AuthCredentials {
   email: string
   password: string
@@ -110,6 +122,8 @@ export const IPC = {
   signOut: 'auth:sign-out',
   accountChanged: 'auth:account-changed',
   billing: 'account:billing',
+  listSupportRequests: 'support:list',
+  sendSupportRequest: 'support:send',
   sendPasswordReset: 'auth:send-password-reset',
   verifyRecoveryCode: 'auth:verify-recovery-code',
   resetPassword: 'auth:reset-password',

@@ -12,6 +12,8 @@ import {
   type SecretsStatus,
   type SendRequest,
   type StreamEvent,
+  type SupportListResult,
+  type SupportSendResult,
   type TranscriptionResult,
   type WindowAction
 } from '@shared/types'
@@ -31,6 +33,8 @@ const api = {
   signOut: (): Promise<void> => ipcRenderer.invoke(IPC.signOut),
   onAccountChanged: (cb: (account: AuthAccount | null) => void): Unsubscribe => on(IPC.accountChanged, cb),
   billing: (request: BillingRequest): Promise<BillingResult> => ipcRenderer.invoke(IPC.billing, request),
+  listSupportRequests: (): Promise<SupportListResult> => ipcRenderer.invoke(IPC.listSupportRequests),
+  sendSupportRequest: (id: string, message: string): Promise<SupportSendResult> => ipcRenderer.invoke(IPC.sendSupportRequest, id, message),
   sendPasswordReset: (email: string): Promise<AuthOperationResult> => ipcRenderer.invoke(IPC.sendPasswordReset, email),
   verifyRecoveryCode: (email: string, token: string): Promise<AuthOperationResult> => ipcRenderer.invoke(IPC.verifyRecoveryCode, email, token),
   resetPassword: (password: string): Promise<AuthOperationResult> => ipcRenderer.invoke(IPC.resetPassword, password),
