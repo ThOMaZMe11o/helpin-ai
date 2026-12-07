@@ -16,7 +16,8 @@ export default defineConfig(async ({ command }) => {
       rolldownOptions: {
         input: {
           home: fileURLToPath(new URL('./index.html', import.meta.url)),
-          plans: fileURLToPath(new URL('./planos/index.html', import.meta.url))
+          plans: fileURLToPath(new URL('./planos/index.html', import.meta.url)),
+          documentation: fileURLToPath(new URL('./documentacao/index.html', import.meta.url))
         }
       }
     }

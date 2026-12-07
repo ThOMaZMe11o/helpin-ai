@@ -87,6 +87,7 @@ No Modo Teste, a conta volta ao Free assim que o cancelamento é confirmado.
 ## Suporte no app
 
 Clique no ícone **Suporte** para abrir a documentação antes ou depois do login.
+A mesma documentação fica em `/documentacao/` no site, com manuais de instalação e dúvidas pesquisáveis.
 
 Em **Falar com o suporte**, usuários conectados podem enviar dúvidas e consultar respostas.
 As solicitações ficam na tabela `support_requests` do Supabase. Para responder, abra a tabela no

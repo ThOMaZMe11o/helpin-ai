@@ -190,6 +190,7 @@ function Faq() {
           <p>O app tenta novamente. Se você tiver configurado o OpenRouter como provedor reserva, ele pode receber a pergunta e a captura que você incluiu.</p>
         </details>
       </div>
+      <a className="button button-secondary faq-docs" href="./documentacao/#duvidas-frequentes">Ver todas as dúvidas</a>
     </section>
   )
 }

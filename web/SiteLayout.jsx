@@ -13,8 +13,10 @@ function Brand({ href }) {
 
 export default function SiteLayout({ children, page }) {
   const onPlansPage = page === 'plans'
-  const home = onPlansPage ? '../' : ''
-  const plans = onPlansPage ? './' : './planos/'
+  const onDocumentationPage = page === 'documentation'
+  const home = page ? '../' : ''
+  const plans = onPlansPage ? './' : `${home || './'}planos/`
+  const docs = onDocumentationPage ? './' : `${home || './'}documentacao/`
 
   return (
     <>
@@ -28,7 +30,7 @@ export default function SiteLayout({ children, page }) {
             <a href={`${home}#recursos`}>Recursos</a>
             <a href={plans} aria-current={onPlansPage ? 'page' : undefined}>Planos</a>
             <a href={`${home}#como-funciona`}>Instalação</a>
-            <a href={`${home}#duvidas`}>Dúvidas</a>
+            <a href={docs} aria-current={onDocumentationPage ? 'page' : undefined}>Documentação</a>
           </nav>
           <a className="button button-header" href={`${home}#download`}>Baixar</a>
         </div>
@@ -51,7 +53,8 @@ export default function SiteLayout({ children, page }) {
         <nav aria-label="Primeiros passos">
           <h2>Primeiros passos</h2>
           <a href={`${home}#como-funciona`}>Instalação</a>
-          <a href={`${home}#duvidas`}>Dúvidas</a>
+          <a href={docs} aria-current={onDocumentationPage ? 'page' : undefined}>Documentação</a>
+          <a href={`${docs}#duvidas-frequentes`}>Dúvidas frequentes</a>
           <a href={`${home}#download`}>Baixar</a>
         </nav>
       </footer>

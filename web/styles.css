@@ -46,6 +46,7 @@ button, summary { font: inherit; }
 nav { display: flex; align-items: center; gap: clamp(18px, 3vw, 35px); }
 nav a { color: var(--muted); font-size: 0.9375rem; font-weight: 600; }
 nav a:hover, nav a[aria-current='page'] { color: var(--blue); }
+.faq-docs { margin-top: 20px; }
 .navigation nav a[aria-current='page'] { text-decoration: underline; text-underline-offset: 6px; }
 .button {
   display: inline-flex; justify-content: center; align-items: center; min-height: 48px;
