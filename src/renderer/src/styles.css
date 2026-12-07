@@ -76,6 +76,64 @@ body {
 .icon-btn.close:hover { background: var(--danger); color: #fff; }
 .controls .icon-btn:disabled { opacity: 0.5; cursor: default; }
 
+.login {
+  flex: 1; min-height: 0; display: grid; align-content: safe center; justify-items: center;
+  overflow-y: auto; padding: 28px 24px;
+  background: radial-gradient(ellipse at 50% 0%, var(--info-bg), transparent 64%);
+}
+.login-content { width: min(100%, 320px); }
+.login-intro { margin-bottom: 24px; text-align: center; }
+.login-mark {
+  display: grid; place-items: center; width: 66px; height: 66px; margin: 0 auto 14px;
+  border: 1px solid var(--border); border-radius: 18px; background: var(--panel);
+}
+.login-mark img { object-fit: contain; }
+.login-intro h1 { margin: 0 0 6px; font-size: 25px; letter-spacing: -0.04em; line-height: 1.2; }
+.login-intro p, .login-switch, .login-form small { color: var(--muted); }
+.login-intro p, .login-form p { margin: 0; }
+.login-form { display: grid; gap: 8px; }
+.login-form label { font-size: 13px; font-weight: 600; }
+.login-form label:not(:first-child) { margin-top: 6px; }
+.login-form input {
+  width: 100%; min-height: 42px; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--panel); color: var(--text); padding: 8px 12px; font: inherit;
+}
+.login-form input:focus { border-color: var(--accent); outline: 1px solid var(--accent); }
+.login-form input::placeholder { color: var(--muted); }
+.login-password { position: relative; }
+.login-password input { padding-right: 45px; }
+.login-password .icon-btn { position: absolute; inset: 7px 6px auto auto; }
+.login-form .primary { min-height: 42px; margin-top: 8px; font-weight: 600; }
+.login button:disabled { opacity: 0.5; cursor: default; }
+.login-switch { margin: 18px 0 0; font-size: 13px; text-align: center; }
+.login-switch button { font-weight: 600; }
+.login-status { align-self: center; text-align: center; }
+.restore-session { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+
+.account-settings {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px 12px;
+  padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel);
+}
+.account-settings strong { display: block; font-size: 12px; }
+.account-settings p { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+.account-avatar {
+  position: relative; display: grid; place-items: center; width: 50px; height: 50px; padding: 0;
+  border: 1px solid var(--border); border-radius: 50%; background: var(--info-bg); color: var(--info-text);
+  font: 650 20px/1 'Segoe UI', system-ui, sans-serif; cursor: pointer;
+}
+.account-avatar img { display: block; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+.account-avatar:is(:hover, :focus-visible) { border-color: var(--accent); }
+.account-avatar:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.account-avatar:disabled { opacity: 0.6; cursor: default; }
+.account-avatar-action {
+  position: absolute; right: -3px; bottom: -2px; display: grid; place-items: center; width: 19px; height: 19px;
+  border: 2px solid var(--panel); border-radius: 50%; background: var(--accent-2); color: #fff;
+}
+.account-avatar-action svg { width: 11px; height: 11px; }
+.account-photo-remove { margin-top: 2px; font-size: 12px; }
+.account-sign-out { align-self: center; }
+.account-settings .account-photo-error { grid-column: 1 / -1; color: var(--error-text); font-size: 12px; }
+
 @media (max-width: 375px) {
   .titlebar { padding-left: 8px; }
   .controls { gap: 1px; }

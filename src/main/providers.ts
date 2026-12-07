@@ -81,12 +81,12 @@ export async function generateGeminiText(
   return (res.text ?? '').trim()
 }
 
-export async function transcribeGemini(apiKey: string, audio: ArrayBuffer): Promise<string> {
+export async function transcribeGemini(apiKey: string, audio: ArrayBuffer, signal: AbortSignal): Promise<string> {
   const ai = new GoogleGenAI({ apiKey, httpOptions: { apiVersion: 'v1beta' } })
   const response = await ai.models.generateContent({
     model: 'gemini-3.5-transcribe',
     contents: [{ inlineData: { mimeType: AUDIO_MIME_TYPE, data: Buffer.from(audio).toString('base64') } }],
-    config: { abortSignal: AbortSignal.timeout(45_000) }
+    config: { abortSignal: AbortSignal.any([signal, AbortSignal.timeout(45_000)]) }
   })
 
   const transcript = response.candidates?.[0]?.content?.parts

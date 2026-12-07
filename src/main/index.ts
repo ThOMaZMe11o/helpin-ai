@@ -1,4 +1,4 @@
-import { app, globalShortcut, ipcMain } from 'electron'
+import { app, globalShortcut, ipcMain, powerMonitor, type IpcMainInvokeEvent } from 'electron'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import {
@@ -6,17 +6,20 @@ import {
   IPC,
   MAX_AUDIO_BYTES,
   SHORTCUTS,
+  type AuthResult,
   type Settings,
   type SendRequest,
   type StreamEvent,
   type TranscriptionResult,
   type WindowAction
 } from '@shared/types'
-import { SettingsStore, SecretStore, type SecretKind } from './store'
+import { SettingsStore, SecretStore, accountDirectory, type SecretKind } from './store'
 import { AppWindow } from './window'
 import { captureActiveDisplay } from './capture'
 import { ChatService } from './chat'
 import { errorMessage, isRateLimit, transcribeGemini } from './providers'
+import { SupabaseAuth, type VerifiedAccount } from './auth'
+import { ProfilePhotoStore } from './profilePhoto'
 
 // Mantém as configurações e as chaves existentes após a mudança de nome.
 const appData = app.getPath('appData')
@@ -35,46 +38,157 @@ if (!app.requestSingleInstanceLock()) {
 let appWindow: AppWindow | null = null
 const shortcutProblems: string[] = []
 
+interface ActiveProfile {
+  account: VerifiedAccount
+  settings: SettingsStore
+  secrets: SecretStore
+  photo: ProfilePhotoStore
+  chat: ChatService
+  lifetime: AbortController
+}
+
 app.whenReady().then(() => {
-  const settings = new SettingsStore()
-  const secrets = new SecretStore()
-  const win = new AppWindow(settings.get())
+  const lockedSettings = { ...new SettingsStore().get(), hideFromCapture: true }
+  const win = new AppWindow(lockedSettings)
   appWindow = win
 
   const { webContents } = win.win
+  let profile: ActiveProfile | null = null
+  let authPending = false
+  let restoring: Promise<void> | null = null
+
+  const trustedFrame = (event: IpcMainInvokeEvent) =>
+    event.sender === webContents && event.senderFrame === webContents.mainFrame
+
+  const requireProfile = (event: IpcMainInvokeEvent): ActiveProfile => {
+    if (!trustedFrame(event) || !auth.isActive() || !profile) throw new Error('Entre na sua conta para usar o assistente.')
+    return profile
+  }
+
+  const applyWindowSettings = (settings: Settings) => {
+    win.setHideFromCapture(settings.hideFromCapture)
+    win.setTheme(settings.theme)
+  }
+
+  const closeProfile = () => {
+    if (!profile) return
+    const previous = profile
+    profile = null
+    previous.lifetime.abort()
+    previous.chat.reset()
+    if (!win.win.isDestroyed()) {
+      applyWindowSettings(lockedSettings)
+      webContents.send(IPC.accountChanged, null)
+    }
+  }
+
+  const auth = new SupabaseAuth(closeProfile)
+
+  const openProfile = (account: VerifiedAccount) => {
+    const directory = accountDirectory(account.profileKey)
+    const settings = new SettingsStore(directory)
+    const secrets = new SecretStore(directory)
+    const photo = new ProfilePhotoStore(directory)
+    const lifetime = new AbortController()
+    const chat = new ChatService({
+      getSettings: () => settings.get(),
+      getKey: (kind) => secrets.get(kind),
+      capture: () => captureActiveDisplay(win.win, settings.get().hideFromCapture),
+      signal: lifetime.signal
+    })
+    applyWindowSettings(settings.get())
+    profile = { account, settings, secrets, photo, chat, lifetime }
+  }
+
+  const restoreProfile = async () => {
+    const account = await auth.restore()
+    if (!account) return
+    try {
+      openProfile(account)
+    } catch (error) {
+      await auth.signOut().catch(() => {})
+      throw error
+    }
+  }
+
+  const authenticate = async (
+    event: IpcMainInvokeEvent,
+    credentials: unknown,
+    action: 'signIn' | 'signUp'
+  ): Promise<AuthResult> => {
+    if (!trustedFrame(event) || profile || authPending || restoring) {
+      return { ok: false, error: 'Aguarde a operação atual ou saia da conta para entrar novamente.' }
+    }
+
+    authPending = true
+    try {
+      const result = await auth.authenticate(credentials, action)
+      if (!result.ok) return result
+      if (!result.account) return { ok: true, account: null }
+
+      openProfile(result.account)
+      return { ok: true, account: { email: result.account.email } }
+    } catch {
+      await auth.signOut().catch(() => {})
+      return { ok: false, error: 'Não foi possível abrir a conta. Tente novamente.' }
+    } finally {
+      authPending = false
+    }
+  }
+
   webContents.session.setPermissionCheckHandler((sender, permission, _origin, details) => {
     if (sender !== webContents || !details.isMainFrame) return false
-    if (permission === 'media') return settings.get().voiceInput && details.mediaType === 'audio'
+    if (permission === 'media') return auth.isActive() && profile?.settings.get().voiceInput === true && details.mediaType === 'audio'
     return permission === 'clipboard-sanitized-write'
   })
   webContents.session.setPermissionRequestHandler((sender, permission, allow, details) => {
     if (sender !== webContents || !details.isMainFrame) return allow(false)
     if (permission === 'media' && 'mediaTypes' in details) {
-      return allow(settings.get().voiceInput && details.mediaTypes?.length === 1 && details.mediaTypes[0] === 'audio')
+      return allow(auth.isActive() && profile?.settings.get().voiceInput === true && details.mediaTypes?.length === 1 && details.mediaTypes[0] === 'audio')
     }
     allow(permission === 'clipboard-sanitized-write')
   })
 
-  const chat = new ChatService({
-    getSettings: () => settings.get(),
-    getKey: (kind) => secrets.get(kind),
-    capture: () => captureActiveDisplay(win.win, settings.get().hideFromCapture)
-  })
-
-  const broadcastSettings = (s: Settings) => win.win.webContents.send(IPC.settingsChanged, s)
+  const broadcastSettings = (s: Settings) => webContents.send(IPC.settingsChanged, s)
 
   // --- IPC ---
-  ipcMain.handle(IPC.send, async (_e, req: SendRequest) => {
+  ipcMain.handle(IPC.getAccount, async (event) => {
+    if (!trustedFrame(event)) return null
+    auth.isActive()
+    if (!profile && !authPending) {
+      restoring ??= restoreProfile().finally(() => { restoring = null })
+      await restoring
+    }
+    return profile ? { email: profile.account.email } : null
+  })
+  ipcMain.handle(IPC.signIn, (event, credentials: unknown) => authenticate(event, credentials, 'signIn'))
+  ipcMain.handle(IPC.signUp, (event, credentials: unknown) => authenticate(event, credentials, 'signUp'))
+  ipcMain.handle(IPC.signOut, async (event) => {
+    requireProfile(event)
+    authPending = true
+    try {
+      await auth.signOut()
+    } finally {
+      authPending = false
+    }
+  })
+
+  ipcMain.handle(IPC.getProfilePhoto, (event) => requireProfile(event).photo.get())
+  ipcMain.handle(IPC.setProfilePhoto, (event, value: unknown) => requireProfile(event).photo.set(value))
+
+  ipcMain.handle(IPC.send, async (event, req: SendRequest) => {
+    const { chat, lifetime } = requireProfile(event)
     if (typeof req?.requestId !== 'string' || typeof req?.text !== 'string') return
     const text = req.text.trim().slice(0, 50_000)
     if (!text) return
     const emit = (ev: StreamEvent) => {
-      if (!win.win.isDestroyed()) win.win.webContents.send(IPC.stream, ev)
+      if (!lifetime.signal.aborted && !win.win.isDestroyed()) webContents.send(IPC.stream, ev)
     }
     await chat.send(req.requestId, text, emit)
   })
   ipcMain.handle(IPC.transcribe, async (event, audio: unknown): Promise<TranscriptionResult> => {
-    if (event.sender !== webContents || event.senderFrame !== webContents.mainFrame || !settings.get().voiceInput) {
+    const { settings, secrets, lifetime } = requireProfile(event)
+    if (!settings.get().voiceInput) {
       return { ok: false, error: 'Ative o ditado por voz nas configurações.' }
     }
     if (!(audio instanceof ArrayBuffer) || !audio.byteLength || audio.byteLength > MAX_AUDIO_BYTES) {
@@ -83,35 +197,40 @@ app.whenReady().then(() => {
 
     try {
       const apiKey = await secrets.get('gemini')
+      lifetime.signal.throwIfAborted()
       if (!apiKey) return { ok: false, error: 'Adicione uma chave do Gemini nas configurações para transcrever.' }
       if (!settings.get().voiceInput) return { ok: false, error: 'O ditado por voz foi desativado.' }
 
-      const text = await transcribeGemini(apiKey, audio)
+      const text = await transcribeGemini(apiKey, audio, lifetime.signal)
+      lifetime.signal.throwIfAborted()
       if (!text) return { ok: false, error: 'Nenhuma fala detectada. Tente gravar novamente.' }
       return { ok: true, text }
     } catch (err) {
+      if (lifetime.signal.aborted) return { ok: false, error: 'A sessão foi encerrada.' }
       const message = isRateLimit(err) ? 'Limite do Gemini atingido. Tente novamente em instantes.' : errorMessage(err)
       return { ok: false, error: message }
     }
   })
-  ipcMain.handle(IPC.stop, (_e, id: string) => chat.stop(String(id)))
-  ipcMain.handle(IPC.newSession, () => chat.reset())
+  ipcMain.handle(IPC.stop, (event, id: string) => requireProfile(event).chat.stop(String(id)))
+  ipcMain.handle(IPC.newSession, (event) => requireProfile(event).chat.reset())
 
-  ipcMain.handle(IPC.getSettings, () => settings.get())
-  ipcMain.handle(IPC.setSettings, (_e, patch: Partial<Settings>) => {
+  ipcMain.handle(IPC.getSettings, (event) => requireProfile(event).settings.get())
+  ipcMain.handle(IPC.setSettings, (event, patch: Partial<Settings>) => {
+    const { settings } = requireProfile(event)
     const next = settings.update(patch ?? {})
-    win.setHideFromCapture(next.hideFromCapture)
-    win.setTheme(next.theme)
+    applyWindowSettings(next)
     broadcastSettings(next)
     return next
   })
 
-  ipcMain.handle(IPC.getSecretsStatus, () => secrets.status())
-  ipcMain.handle(IPC.revealGeminiKey, (event) => {
-    if (event.sender !== webContents || event.senderFrame !== webContents.mainFrame) return null
-    return secrets.get('gemini')
+  ipcMain.handle(IPC.getSecretsStatus, (event) => requireProfile(event).secrets.status())
+  ipcMain.handle(IPC.revealGeminiKey, async (event) => {
+    const { secrets, lifetime } = requireProfile(event)
+    const key = await secrets.get('gemini')
+    return lifetime.signal.aborted ? null : key
   })
-  ipcMain.handle(IPC.setSecret, async (_e, kind: SecretKind, value: string) => {
+  ipcMain.handle(IPC.setSecret, async (event, kind: SecretKind, value: string) => {
+    const { secrets } = requireProfile(event)
     if (kind !== 'gemini' && kind !== 'openrouter') return { ok: false, error: 'Tipo de chave inválido.' }
     try {
       await secrets.set(kind, String(value ?? ''))
@@ -121,7 +240,8 @@ app.whenReady().then(() => {
     }
   })
 
-  ipcMain.handle(IPC.windowAction, (_e, action: WindowAction) => {
+  ipcMain.handle(IPC.windowAction, (event, action: WindowAction) => {
+    if (!trustedFrame(event)) return
     if (action === 'minimize') win.win.minimize()
     else if (action === 'toggle-size') win.toggleSize()
     else if (action === 'close') app.quit()
@@ -132,10 +252,14 @@ app.whenReady().then(() => {
   if (!okToggle) shortcutProblems.push(`${SHORTCUTS.toggleWindow} (mostrar/esconder)`)
 
   const okScreen = globalShortcut.register(SHORTCUTS.toggleScreen, () => {
+    if (!auth.isActive() || !profile) return
+    const { settings } = profile
     const next = settings.update({ sendScreen: !settings.get().sendScreen })
     broadcastSettings(next)
   })
   if (!okScreen) shortcutProblems.push(`${SHORTCUTS.toggleScreen} (pausar tela)`)
+
+  powerMonitor.on('resume', () => { auth.isActive() })
 
   win.win.webContents.on('did-finish-load', () => {
     win.win.webContents.send(IPC.shortcutStatus, shortcutProblems)

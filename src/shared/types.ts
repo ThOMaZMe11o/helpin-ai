@@ -40,6 +40,19 @@ export interface SendRequest {
 
 export type TranscriptionResult = { ok: true; text: string } | { ok: false; error: string }
 
+export interface AuthAccount {
+  email: string
+}
+
+export interface AuthCredentials {
+  email: string
+  password: string
+}
+
+export type AuthResult = { ok: true; account: AuthAccount | null } | { ok: false; error: string }
+
+export const PROFILE_PHOTO_SIZE = 160
+
 export const AUDIO_MIME_TYPE = 'audio/webm'
 export const MAX_AUDIO_BYTES = 2 * 1024 * 1024
 
@@ -66,6 +79,13 @@ export const SHORTCUTS = {
 
 /** Canais IPC */
 export const IPC = {
+  getAccount: 'auth:account',
+  signIn: 'auth:sign-in',
+  signUp: 'auth:sign-up',
+  signOut: 'auth:sign-out',
+  accountChanged: 'auth:account-changed',
+  getProfilePhoto: 'profile:get-photo',
+  setProfilePhoto: 'profile:set-photo',
   send: 'chat:send',
   transcribe: 'chat:transcribe',
   stop: 'chat:stop',

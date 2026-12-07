@@ -6,18 +6,34 @@ quando você faz uma pergunta e responde com o Gemini.
 ## Como rodar (Windows)
 
 1. Instale o **Node.js 22 ou mais novo** (https://nodejs.org).
-2. Abra um terminal na pasta do projeto e rode:
+2. Copie `.env.example` para `.env.local` e preencha a URL e a chave publicável (`sb_publishable_`)
+   do projeto Supabase. Obtenha os valores pelo botão **Connect** no painel do Supabase.
+3. Abra um terminal na pasta do projeto e rode:
    ```
    npm install
    npm run dev
    ```
-3. Na primeira vez a tela de configurações abre sozinha. Cole a **chave da API do Gemini**
+4. Entre com seu e-mail e senha ou use **Criar conta**. Se o Supabase exigir confirmação,
+   abra o link recebido por e-mail e volte ao aplicativo para entrar.
+5. Na primeira vez a tela de configurações abre sozinha. Cole a **chave da API do Gemini**
    (crie em https://aistudio.google.com/apikey) e clique em Salvar.
-4. Confirme no AI Studio qual modelo Flash está liberado no plano gratuito e, se precisar,
+6. Confirme no AI Studio qual modelo Flash está liberado no plano gratuito e, se precisar,
    troque o campo "Modelo do Gemini" (o padrão é `gemini-3.7-flash`).
 
 Outros comandos: `npm run build` (compila), `npm start` (roda a versão compilada),
 `npm run typecheck` (checa os tipos) e `npm run dist` (gera o instalador .exe em `dist/`).
+
+## Autenticação desktop
+
+O aplicativo restaura a sessão ao reabrir por até sete dias após o último login. A credencial de
+renovação fica criptografada pelo sistema neste computador. Use **Configurações → Conta → Sair**
+para encerrar a sessão imediatamente.
+Configurações e chaves do Gemini ficam neste computador, separadas por conta. A primeira conta usada no
+perfil do Windows recebe as configurações e chaves da instalação anterior.
+
+No Supabase, mantenha o provedor de e-mail habilitado. Para cadastro público com confirmação,
+configure o endereço de retorno do projeto e um serviço SMTP. O envio padrão do Supabase é limitado
+a endereços da equipe do projeto. [Configuração de redirecionamento](https://supabase.com/docs/guides/auth/redirect-urls) · [Configuração de SMTP](https://supabase.com/docs/guides/auth/auth-smtp)
 
 ## Landing page
 

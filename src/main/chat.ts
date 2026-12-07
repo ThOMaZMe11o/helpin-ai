@@ -15,6 +15,7 @@ export interface ChatDeps {
   getSettings: () => Settings
   getKey: (kind: 'gemini' | 'openrouter') => Promise<string | null>
   capture: () => Promise<CapturedImage | null>
+  signal: AbortSignal
 }
 
 const RETRY_DELAYS_MS = [2000, 5000]
@@ -46,27 +47,30 @@ export class ChatService {
 
   async send(requestId: string, text: string, emit: (e: StreamEvent) => void): Promise<void> {
     const settings = this.deps.getSettings()
-    const geminiKey = await this.deps.getKey('gemini')
-    if (!geminiKey) {
-      emit({
-        requestId,
-        type: 'error',
-        message: 'Falta a chave da API do Gemini. Abra as configurações (⚙) e cole a chave do AI Studio.'
-      })
-      return
-    }
-
     const controller = new AbortController()
     this.active.set(requestId, controller)
 
     try {
+      const geminiKey = await this.deps.getKey('gemini')
+      controller.signal.throwIfAborted()
+      if (!geminiKey) {
+        emit({
+          requestId,
+          type: 'error',
+          message: 'Falta a chave da API do Gemini. Abra as configurações (⚙) e cole a chave do AI Studio.'
+        })
+        return
+      }
+
       // Se uma compactação do histórico está em andamento, espera ela terminar.
       if (this.compacting) await this.compacting
+      controller.signal.throwIfAborted()
 
       // O print é tirado só agora, depois da pergunta enviada.
       let image: CapturedImage | null = null
       if (settings.sendScreen) {
         image = await this.deps.capture()
+        controller.signal.throwIfAborted()
         if (!image) {
           emit({ requestId, type: 'notice', text: 'Não consegui capturar a tela; enviei só o texto.' })
         }
@@ -95,6 +99,7 @@ export class ChatService {
       } catch (err) {
         if (controller.signal.aborted) throw err
         const orKey = await this.deps.getKey('openrouter')
+        controller.signal.throwIfAborted()
         if (isRateLimit(err) && orKey && settings.fallbackModel) {
           emit({
             requestId,
@@ -112,6 +117,7 @@ export class ChatService {
       }
 
       // Só grava no histórico quando a resposta completa chegou (evita turnos pela metade).
+      controller.signal.throwIfAborted()
       this.history.push({ role: 'user', text, screenSent: Boolean(image) })
       this.history.push({ role: 'assistant', text: answer, screenSent: false })
       if (promptTokens) this.history.lastPromptTokens = promptTokens
@@ -173,15 +179,18 @@ export class ChatService {
       const summary = await generateGeminiText(
         apiKey,
         model,
-        buildSummaryRequest(this.history.summary, transcript)
+        buildSummaryRequest(this.history.summary, transcript),
+        this.deps.signal
       )
-      if (!summary) return
+      if (!summary || this.deps.signal.aborted) return
       this.history.summary = summary
       this.history.items = this.history.items.slice(cut)
       this.history.lastPromptTokens = 0
     } catch (err) {
       // Se falhar (ex.: limite), tenta de novo na próxima resposta.
-      console.warn('[chat] compactação falhou:', errorMessage(err), `(mantendo ${KEEP_RECENT}+ mensagens)`)
+      if (!this.deps.signal.aborted) {
+        console.warn('[chat] compactação falhou:', errorMessage(err), `(mantendo ${KEEP_RECENT}+ mensagens)`)
+      }
     }
   }
 }

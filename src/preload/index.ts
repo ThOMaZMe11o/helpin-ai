@@ -1,6 +1,9 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import {
   IPC,
+  type AuthAccount,
+  type AuthCredentials,
+  type AuthResult,
   type Settings,
   type SecretsStatus,
   type SendRequest,
@@ -18,6 +21,13 @@ function on<T>(channel: string, cb: (payload: T) => void): Unsubscribe {
 }
 
 const api = {
+  getAccount: (): Promise<AuthAccount | null> => ipcRenderer.invoke(IPC.getAccount),
+  signIn: (credentials: AuthCredentials): Promise<AuthResult> => ipcRenderer.invoke(IPC.signIn, credentials),
+  signUp: (credentials: AuthCredentials): Promise<AuthResult> => ipcRenderer.invoke(IPC.signUp, credentials),
+  signOut: (): Promise<void> => ipcRenderer.invoke(IPC.signOut),
+  onAccountChanged: (cb: (account: AuthAccount | null) => void): Unsubscribe => on(IPC.accountChanged, cb),
+  getProfilePhoto: (): Promise<string | null> => ipcRenderer.invoke(IPC.getProfilePhoto),
+  setProfilePhoto: (photo: string | null): Promise<string | null> => ipcRenderer.invoke(IPC.setProfilePhoto, photo),
   send: (req: SendRequest): Promise<void> => ipcRenderer.invoke(IPC.send, req),
   transcribe: (audio: ArrayBuffer): Promise<TranscriptionResult> => ipcRenderer.invoke(IPC.transcribe, audio),
   stop: (requestId: string): Promise<void> => ipcRenderer.invoke(IPC.stop, requestId),

@@ -14,9 +14,8 @@ import {
   IconSun
 } from './Icons'
 
-interface Props {
+interface AssistantControls {
   settings: Settings
-  expanded: boolean
   changingTheme: boolean
   onToggleScreen: () => void
   onToggleTheme: () => void
@@ -24,20 +23,59 @@ interface Props {
   onOpenSettings: () => void
 }
 
+interface Props {
+  expanded: boolean
+  assistant?: AssistantControls
+}
+
 const pretty = (s: string) => s.replace('CommandOrControl', 'Ctrl')
 
-export default function TitleBar({
+function ChatControls({
   settings,
-  expanded,
   changingTheme,
   onToggleScreen,
   onToggleTheme,
   onNewSession,
   onOpenSettings
-}: Props) {
+}: AssistantControls) {
   const screenOn = settings.sendScreen
   const isLight = settings.theme === 'light'
   const themeLabel = isLight ? 'Ativar modo escuro' : 'Ativar modo claro'
+  return (
+    <>
+      <button
+        className={`icon-btn ${screenOn ? 'on' : 'off'}`}
+        onClick={onToggleScreen}
+        title={
+          screenOn
+            ? `Enviando a tela a cada pergunta (clique ou ${pretty(SHORTCUTS.toggleScreen)} para pausar)`
+            : `Tela PAUSADA: só o texto é enviado (clique ou ${pretty(SHORTCUTS.toggleScreen)} para retomar)`
+        }
+      >
+        {screenOn ? <IconScreen /> : <IconScreenOff />}
+      </button>
+      <button className="icon-btn" onClick={onNewSession} title="Nova sessão (apaga a conversa)">
+        <IconNew />
+      </button>
+      <button
+        type="button"
+        className="icon-btn"
+        onClick={onToggleTheme}
+        title={themeLabel}
+        aria-label={themeLabel}
+        disabled={changingTheme}
+      >
+        {isLight ? <IconMoon /> : <IconSun />}
+      </button>
+      <button className="icon-btn" onClick={onOpenSettings} title="Configurações">
+        <IconGear />
+      </button>
+      <span className="sep" />
+    </>
+  )
+}
+
+export default function TitleBar({ expanded, assistant }: Props) {
   return (
     <header className="titlebar">
       <div className="title">
@@ -45,34 +83,7 @@ export default function TitleBar({
         {APP_NAME}
       </div>
       <div className="controls">
-        <button
-          className={`icon-btn ${screenOn ? 'on' : 'off'}`}
-          onClick={onToggleScreen}
-          title={
-            screenOn
-              ? `Enviando a tela a cada pergunta (clique ou ${pretty(SHORTCUTS.toggleScreen)} para pausar)`
-              : `Tela PAUSADA: só o texto é enviado (clique ou ${pretty(SHORTCUTS.toggleScreen)} para retomar)`
-          }
-        >
-          {screenOn ? <IconScreen /> : <IconScreenOff />}
-        </button>
-        <button className="icon-btn" onClick={onNewSession} title="Nova sessão (apaga a conversa)">
-          <IconNew />
-        </button>
-        <button
-          type="button"
-          className="icon-btn"
-          onClick={onToggleTheme}
-          title={themeLabel}
-          aria-label={themeLabel}
-          disabled={changingTheme}
-        >
-          {isLight ? <IconMoon /> : <IconSun />}
-        </button>
-        <button className="icon-btn" onClick={onOpenSettings} title="Configurações">
-          <IconGear />
-        </button>
-        <span className="sep" />
+        {assistant && <ChatControls {...assistant} />}
         <button className="icon-btn" onClick={() => window.api.windowAction('minimize')} title="Minimizar">
           <IconMin />
         </button>

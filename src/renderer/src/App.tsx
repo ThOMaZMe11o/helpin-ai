@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   APP_NAME,
   DEFAULT_SETTINGS,
+  type AuthAccount,
   type ChatMessage,
   type SecretsStatus,
   type Settings,
@@ -11,11 +12,82 @@ import TitleBar from './components/TitleBar'
 import MessageList from './components/MessageList'
 import Composer from './components/Composer'
 import SettingsPanel from './components/SettingsPanel'
+import LoginScreen from './components/LoginScreen'
 
 let counter = 0
 const newId = () => `${Date.now().toString(36)}-${(counter++).toString(36)}`
 
 export default function App() {
+  const [account, setAccount] = useState<AuthAccount | null>()
+  const [restoreFailed, setRestoreFailed] = useState(false)
+  const [accountAttempt, setAccountAttempt] = useState(0)
+  const [expanded, setExpanded] = useState(false)
+  const [shortcutProblems, setShortcutProblems] = useState<string[]>([])
+
+  useEffect(() => {
+    let mounted = true
+    void window.api.getAccount().then((currentAccount) => {
+      if (mounted) setAccount(currentAccount)
+    }, () => {
+      if (mounted) {
+        setAccount(null)
+        setRestoreFailed(true)
+      }
+    })
+    return () => { mounted = false }
+  }, [accountAttempt])
+
+  useEffect(() => {
+    const offWindowState = window.api.onWindowState((s) => setExpanded(s.expanded))
+    const offShortcutStatus = window.api.onShortcutStatus(setShortcutProblems)
+    const offAccountChanged = window.api.onAccountChanged(setAccount)
+    return () => {
+      offWindowState()
+      offShortcutStatus()
+      offAccountChanged()
+    }
+  }, [])
+
+  if (account) {
+    return (
+      <Assistant
+        account={account}
+        expanded={expanded}
+        shortcutProblems={shortcutProblems}
+      />
+    )
+  }
+
+  return (
+    <div className="app">
+      <TitleBar expanded={expanded} />
+      {restoreFailed && (
+        <div className="banner warn restore-session" role="status">
+          <span>Não foi possível restaurar sua sessão. Aguarde um pouco e tente novamente.</span>
+          <button className="link" type="button" onClick={() => {
+            setRestoreFailed(false)
+            setAccount(undefined)
+            setAccountAttempt((attempt) => attempt + 1)
+          }}>Tentar novamente</button>
+        </div>
+      )}
+      {account === undefined
+        ? <p className="login-status" role="status">Carregando…</p>
+        : <LoginScreen onSignIn={(currentAccount) => {
+          setRestoreFailed(false)
+          setAccount(currentAccount)
+        }} />}
+    </div>
+  )
+}
+
+interface AssistantProps {
+  account: AuthAccount
+  expanded: boolean
+  shortcutProblems: string[]
+}
+
+function Assistant({ account, expanded, shortcutProblems }: AssistantProps) {
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS)
   const [secrets, setSecrets] = useState<SecretsStatus>({
     hasGeminiKey: true,
@@ -25,11 +97,9 @@ export default function App() {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [busyId, setBusyId] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const [expanded, setExpanded] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
   const [changingTheme, setChangingTheme] = useState(false)
   const [themeError, setThemeError] = useState('')
-  const [shortcutProblems, setShortcutProblems] = useState<string[]>([])
   const busyRef = useRef<string | null>(null)
 
   // Estado inicial
@@ -40,12 +110,7 @@ export default function App() {
       setSecrets(sec)
       if (!sec.hasGeminiKey) setShowSettings(true)
     })()
-    const offs = [
-      window.api.onSettingsChanged(setSettings),
-      window.api.onWindowState((s) => setExpanded(s.expanded)),
-      window.api.onShortcutStatus(setShortcutProblems)
-    ]
-    return () => offs.forEach((off) => off())
+    return window.api.onSettingsChanged(setSettings)
   }, [])
 
   // Eventos de streaming vindos do processo principal
@@ -132,13 +197,15 @@ export default function App() {
   return (
     <div className="app">
       <TitleBar
-        settings={settings}
         expanded={expanded}
-        changingTheme={changingTheme}
-        onToggleScreen={toggleScreen}
-        onToggleTheme={toggleTheme}
-        onNewSession={newSession}
-        onOpenSettings={() => setShowSettings(true)}
+        assistant={{
+          settings,
+          changingTheme,
+          onToggleScreen: toggleScreen,
+          onToggleTheme: toggleTheme,
+          onNewSession: newSession,
+          onOpenSettings: () => setShowSettings(true)
+        }}
       />
 
       {themeError && <div className="banner warn" role="alert">{themeError}</div>}
@@ -151,6 +218,7 @@ export default function App() {
 
       {showSettings ? (
         <SettingsPanel
+          account={account}
           settings={settings}
           secrets={secrets}
           onSecretsChange={setSecrets}

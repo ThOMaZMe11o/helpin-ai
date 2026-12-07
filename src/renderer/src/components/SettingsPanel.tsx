@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { APP_NAME, DEFAULT_SETTINGS, SHORTCUTS, type SecretsStatus, type Settings } from '@shared/types'
+import { APP_NAME, DEFAULT_SETTINGS, SHORTCUTS, type AuthAccount, type SecretsStatus, type Settings } from '@shared/types'
+import AccountCard from './AccountCard'
 import { IconEye, IconEyeOff, IconTrash } from './Icons'
 
 interface Props {
+  account: AuthAccount
   settings: Settings
   secrets: SecretsStatus
   onSecretsChange: (s: SecretsStatus) => void
@@ -10,7 +12,7 @@ interface Props {
 }
 
 const pretty = (s: string) => s.replace('CommandOrControl', 'Ctrl')
-export default function SettingsPanel({ settings, secrets, onSecretsChange, onClose }: Props) {
+export default function SettingsPanel({ account, settings, secrets, onSecretsChange, onClose }: Props) {
   const [model, setModel] = useState(settings.model)
   const [fallbackModel, setFallbackModel] = useState(settings.fallbackModel)
   const [userContext, setUserContext] = useState(settings.userContext)
@@ -125,6 +127,17 @@ export default function SettingsPanel({ settings, secrets, onSecretsChange, onCl
 
   const geminiKeyVisibilityLabel = revealedGeminiKey ? 'Ocultar chave do Gemini' : 'Mostrar chave do Gemini'
 
+  const signOut = async () => {
+    setPending(true)
+    setMsg(null)
+    try {
+      await window.api.signOut()
+    } catch {
+      setMsg({ ok: false, text: 'Não foi possível sair da conta. Tente novamente.' })
+      setPending(false)
+    }
+  }
+
   return (
     <div className="settings">
       <div className="settings-head">
@@ -133,6 +146,8 @@ export default function SettingsPanel({ settings, secrets, onSecretsChange, onCl
           Voltar
         </button>
       </div>
+
+      <AccountCard account={account} settingsPending={pending} onSignOut={signOut} />
 
       {!secrets.encryptionAvailable && (
         <div className="banner warn">

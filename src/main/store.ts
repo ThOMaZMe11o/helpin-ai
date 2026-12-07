@@ -1,14 +1,31 @@
 import { app, safeStorage } from 'electron'
 import { join } from 'path'
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'fs'
+import { constants, copyFileSync, existsSync, readFileSync, writeFileSync, mkdirSync } from 'fs'
 import { DEFAULT_SETTINGS, type Settings, type SecretsStatus } from '@shared/types'
 
 export type SecretKind = 'gemini' | 'openrouter'
 
-function userFile(name: string): string {
-  const dir = app.getPath('userData')
-  if (!existsSync(dir)) mkdirSync(dir, { recursive: true })
-  return join(dir, name)
+const SETTINGS_FILE = 'settings.json'
+const SECRETS_FILE = 'secrets.bin.json'
+
+export function accountDirectory(profileKey: string): string {
+  const root = app.getPath('userData')
+  const directory = join(root, 'accounts', profileKey)
+  mkdirSync(directory, { recursive: true })
+
+  const legacyFiles = [SETTINGS_FILE, SECRETS_FILE].filter((name) => existsSync(join(root, name)))
+  if (!legacyFiles.length) return directory
+
+  // Os dados anteriores ao login pertencem à primeira conta deste perfil do Windows.
+  const owner = join(root, 'legacy-profile-owner')
+  if (!existsSync(owner)) writeFileSync(owner, profileKey, { encoding: 'utf8', flag: 'wx' })
+  if (readFileSync(owner, 'utf8') === profileKey) {
+    for (const name of legacyFiles) {
+      const destination = join(directory, name)
+      if (!existsSync(destination)) copyFileSync(join(root, name), destination, constants.COPYFILE_EXCL)
+    }
+  }
+  return directory
 }
 
 function readJson<T>(file: string, fallback: T): T {
@@ -23,9 +40,10 @@ function readJson<T>(file: string, fallback: T): T {
 /** Configurações comuns (sem segredos) em settings.json */
 export class SettingsStore {
   private data: Settings
-  private file = userFile('settings.json')
+  private readonly file: string
 
-  constructor() {
+  constructor(directory = app.getPath('userData')) {
+    this.file = join(directory, SETTINGS_FILE)
     const saved = readJson<Partial<Settings>>(this.file, {})
     this.data = { ...DEFAULT_SETTINGS, ...saved, theme: saved?.theme === 'light' ? 'light' : 'dark' }
   }
@@ -55,8 +73,13 @@ export class SettingsStore {
  * se a criptografia não estiver disponível, a chave é recusada.
  */
 export class SecretStore {
-  private file = userFile('secrets.bin.json')
-  private data: Partial<Record<SecretKind, string>> = readJson(this.file, {})
+  private readonly file: string
+  private data: Partial<Record<SecretKind, string>>
+
+  constructor(directory: string) {
+    this.file = join(directory, SECRETS_FILE)
+    this.data = readJson(this.file, {})
+  }
 
   async get(kind: SecretKind): Promise<string | null> {
     const enc = this.data[kind]

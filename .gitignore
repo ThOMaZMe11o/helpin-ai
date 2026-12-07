@@ -2,4 +2,6 @@ node_modules
 out
 dist
 *.tsbuildinfo
+.env.local
+.env.*.local
 /web/public/downloads/*.exe
