@@ -1,8 +1,11 @@
 import type { Plan } from './types'
 
+export const GEMINI_FLASH = { id: 'gemini-3.8-flash', name: 'Gemini 3.8 Flash', plan: 'free' } as const
+export const GEMINI_FLASH_LITE = { id: 'gemini-3.5-flash-lite', name: 'Gemini 3.5 Flash-Lite', plan: 'free' } as const
+
 export const GEMINI_MODELS = [
-  { id: 'gemini-3.8-flash', name: 'Gemini 3.8 Flash', plan: 'free' },
-  { id: 'gemini-3.5-flash-lite', name: 'Gemini 3.5 Flash-Lite', plan: 'free' },
+  GEMINI_FLASH,
+  GEMINI_FLASH_LITE,
   { id: 'gemini-4-hydrogen', name: 'Gemini 4 Hydrogen', plan: 'standard' },
   { id: 'gemini-4-neon', name: 'Gemini 4 Neon', plan: 'premium' },
   { id: 'gemini-4-carbon', name: 'Gemini 4 Carbon', plan: 'premium' }

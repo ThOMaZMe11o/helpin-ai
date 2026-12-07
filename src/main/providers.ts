@@ -1,4 +1,5 @@
-import { GoogleGenAI } from '@google/genai'
+import { GoogleGenAI, ThinkingLevel, type Content, type Part } from '@google/genai'
+import { GEMINI_FLASH, GEMINI_FLASH_LITE } from '@shared/geminiModels'
 import { APP_NAME, AUDIO_MIME_TYPE } from '@shared/types'
 import type { CapturedImage } from './capture'
 import { History, type HistoryItem } from './history'
@@ -18,10 +19,24 @@ export interface ChatInput {
   signal: AbortSignal
 }
 
+// O chat controla as novas tentativas para respeitar o prazo de resposta.
+const CHAT_HTTP_OPTIONS = { retryOptions: { attempts: 1 } }
+
+function fastThinking(model: string) {
+  if (model === GEMINI_FLASH.id) return { thinkingLevel: ThinkingLevel.LOW }
+  if (model === GEMINI_FLASH_LITE.id) return { thinkingLevel: ThinkingLevel.MINIMAL }
+  return undefined
+}
+
 export function isRateLimit(err: unknown): boolean {
   const e = err as { status?: number; code?: number; message?: string }
   if (e?.status === 429 || e?.code === 429) return true
   return /\b429\b|RESOURCE_EXHAUSTED|rate.?limit|quota/i.test(e?.message ?? '')
+}
+
+export function isServiceUnavailable(err: unknown): boolean {
+  const e = err as { status?: number; code?: number }
+  return e?.status === 503 || e?.code === 503
 }
 
 export function errorMessage(err: unknown): string {
@@ -38,24 +53,28 @@ export function errorMessage(err: unknown): string {
 }
 
 export async function* streamGemini(input: ChatInput): AsyncGenerator<ProviderChunk> {
-  const ai = new GoogleGenAI({ apiKey: input.apiKey })
+  const ai = new GoogleGenAI({ apiKey: input.apiKey, httpOptions: CHAT_HTTP_OPTIONS })
 
-  const contents = input.history.map((h) => ({
+  const contents: Content[] = input.history.map((h) => ({
     role: h.role === 'user' ? 'user' : 'model',
     parts: [{ text: History.render(h) }]
   }))
 
-  const lastParts: Array<{ text: string } | { inlineData: { mimeType: string; data: string } }> = []
+  const lastParts: Part[] = []
   if (input.image) {
     lastParts.push({ inlineData: { mimeType: input.image.mimeType, data: input.image.base64 } })
   }
   lastParts.push({ text: input.userText })
-  contents.push({ role: 'user', parts: lastParts as never })
+  contents.push({ role: 'user', parts: lastParts })
 
   const stream = await ai.models.generateContentStream({
     model: input.model,
     contents,
-    config: { systemInstruction: input.system, abortSignal: input.signal }
+    config: {
+      systemInstruction: input.system,
+      abortSignal: input.signal,
+      thinkingConfig: fastThinking(input.model)
+    }
   })
 
   for await (const chunk of stream) {
@@ -72,11 +91,11 @@ export async function generateGeminiText(
   prompt: string,
   signal?: AbortSignal
 ): Promise<string> {
-  const ai = new GoogleGenAI({ apiKey })
+  const ai = new GoogleGenAI({ apiKey, httpOptions: CHAT_HTTP_OPTIONS })
   const res = await ai.models.generateContent({
     model,
     contents: prompt,
-    config: { abortSignal: signal }
+    config: { abortSignal: signal, thinkingConfig: fastThinking(model) }
   })
   return (res.text ?? '').trim()
 }
@@ -98,8 +117,14 @@ export async function transcribeGemini(apiKey: string, audio: ArrayBuffer, signa
   return transcript || response.text?.trim() || ''
 }
 
-/** Provedor reserva (OpenRouter, formato compatível com OpenAI), sem streaming. */
-export async function askOpenRouter(input: ChatInput): Promise<string> {
+interface OpenRouterEvent {
+  choices?: Array<{ delta?: { content?: string }; finish_reason?: string | null }>
+  usage?: { prompt_tokens?: number }
+  error?: { code?: number; message?: string }
+}
+
+/** Provedor reserva. O OpenRouter envia comentários de espera e eventos SSE com JSON por linha. */
+export async function* streamOpenRouter(input: ChatInput): AsyncGenerator<ProviderChunk> {
   const messages: unknown[] = [{ role: 'system', content: input.system }]
   for (const h of input.history) messages.push({ role: h.role, content: History.render(h) })
 
@@ -120,15 +145,51 @@ export async function askOpenRouter(input: ChatInput): Promise<string> {
       'Content-Type': 'application/json',
       'X-Title': APP_NAME
     },
-    body: JSON.stringify({ model: input.model, messages }),
+    body: JSON.stringify({ model: input.model, messages, stream: true }),
     signal: input.signal
   })
-  const body = (await res.json().catch(() => ({}))) as {
-    choices?: Array<{ message?: { content?: string } }>
-    error?: { message?: string }
+  if (!res.ok || !res.body || !res.headers.get('content-type')?.includes('text/event-stream')) {
+    const body = (await res.json().catch(() => ({}))) as OpenRouterEvent
+    const message = body?.error?.message ?? `O OpenRouter não iniciou a resposta (HTTP ${res.status}).`
+    throw Object.assign(new Error(message), { status: res.status, code: body?.error?.code })
   }
-  if (!res.ok) throw new Error(body.error?.message ?? `OpenRouter respondeu ${res.status}`)
-  const text = body.choices?.[0]?.message?.content?.trim()
-  if (!text) throw new Error('O provedor reserva não devolveu texto.')
-  return text
+
+  const reader = res.body.getReader()
+  const decoder = new TextDecoder()
+  let pending = ''
+  let finished = false
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      pending += decoder.decode(value, { stream: !done })
+      const lines = pending.split('\n')
+      pending = done ? '' : lines.pop() ?? ''
+
+      for (const line of lines) {
+        if (!line.startsWith('data:')) continue
+        const data = line.slice(5).trim()
+        if (!data) continue
+        if (data === '[DONE]') return
+
+        const event = JSON.parse(data) as OpenRouterEvent
+        const choice = event.choices?.[0]
+        if (event.error || choice?.finish_reason === 'error') {
+          const message = event.error?.message ?? 'O OpenRouter interrompeu a resposta.'
+          throw Object.assign(new Error(message), { code: event.error?.code })
+        }
+        if (choice?.finish_reason) finished = true
+        const text = choice?.delta?.content
+        const promptTokens = event.usage?.prompt_tokens
+        if (text || promptTokens) yield { text, promptTokens }
+      }
+
+      if (done) {
+        if (!finished) throw new Error('A conexão com o OpenRouter caiu durante a resposta.')
+        return
+      }
+    }
+  } finally {
+    void reader.cancel().catch(() => {})
+    reader.releaseLock()
+  }
 }

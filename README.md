@@ -143,9 +143,11 @@ Para trocar, edite `SHORTCUTS` em `src/shared/types.ts`.
     antigas viram um resumo e as últimas 6 continuam completas
     (`src/main/history.ts` e `src/main/chat.ts`);
   - o contexto fixo que você escreve nas configurações fica no início do prompt e não é resumido.
-- **Limite do plano gratuito (erro 429):** tenta de novo 2 vezes com espera. Se continuar e
-  houver uma chave do OpenRouter configurada, usa o provedor reserva e avisa no chat
-  (nesse caso a tela vai para o OpenRouter).
+- **Limite da API Gemini (erro 429):** se o OpenRouter estiver configurado, o app avisa no chat e
+  usa o provedor reserva, inclusive para a captura anexada. Caso contrário, tenta o Gemini mais uma vez.
+- **Gemini 3.8 Flash indisponível:** se houver erro 503 ou o primeiro trecho demorar mais de 15 segundos,
+  o app tenta uma vez com o Gemini 3.5 Flash-Lite, usando a mesma chave e a captura da pergunta.
+  A preferência de modelo continua valendo para as próximas perguntas.
 
 ## Privacidade
 

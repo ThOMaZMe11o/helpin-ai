@@ -121,7 +121,7 @@ app.whenReady().then(() => {
     const chat = new ChatService({
       getSettings: () => settings.get(),
       getKey: (kind) => secrets.get(kind),
-      capture: () => captureActiveDisplay(win.win, settings.get().hideFromCapture),
+      capture: (signal) => captureActiveDisplay(win.win, settings.get().hideFromCapture, signal),
       signal: lifetime.signal
     })
     applyWindowSettings(settings.get())

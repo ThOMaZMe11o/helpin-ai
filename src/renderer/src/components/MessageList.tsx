@@ -1,14 +1,45 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { APP_NAME, type ChatMessage } from '@shared/types'
 import Markdown from './Markdown'
 import { IconScreen } from './Icons'
 
-interface Props {
-  messages: ChatMessage[]
-  busyId: string | null
+export interface PendingResponse {
+  id: string
+  startedAt: number
 }
 
-export default function MessageList({ messages, busyId }: Props) {
+interface Props {
+  messages: ChatMessage[]
+  pendingResponse: PendingResponse | null
+}
+
+function WaitingIndicator({ startedAt }: { startedAt: number }) {
+  const [seconds, setSeconds] = useState(() => Math.floor((performance.now() - startedAt) / 1000))
+
+  useEffect(() => {
+    let timeout: number
+    const update = () => {
+      const elapsed = performance.now() - startedAt
+      setSeconds(Math.floor(elapsed / 1000))
+      timeout = window.setTimeout(update, 1000 - (elapsed % 1000))
+    }
+    update()
+    return () => window.clearTimeout(timeout)
+  }, [startedAt])
+
+  const minutes = String(Math.floor(seconds / 60)).padStart(2, '0')
+  const remainder = String(seconds % 60).padStart(2, '0')
+
+  return (
+    <span className="typing">
+      <span className="typing-dots" aria-hidden="true"><i /><i /><i /></span>
+      <span role="status">Aguardando resposta</span>
+      <span className="typing-timer" role="timer" aria-label="Tempo de espera">{minutes}:{remainder}</span>
+    </span>
+  )
+}
+
+export default function MessageList({ messages, pendingResponse }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const stick = useRef(true)
 
@@ -58,12 +89,8 @@ export default function MessageList({ messages, busyId }: Props) {
                 ) : (
                   <Markdown text={m.text} />
                 )
-              ) : busyId === m.id ? (
-                <span className="typing">
-                  <i />
-                  <i />
-                  <i />
-                </span>
+              ) : pendingResponse?.id === m.id ? (
+                <WaitingIndicator startedAt={pendingResponse.startedAt} />
               ) : null}
             </div>
           )}

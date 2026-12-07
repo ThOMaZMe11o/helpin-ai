@@ -95,7 +95,7 @@ export const questions = [
   ],
   [
     'O que significa erro 429 ou limite do Gemini?',
-    'O projeto associado à chave atingiu um limite da API. O app tenta novamente e pode usar o OpenRouter se você o configurou como reserva. Confira a cota do projeto no Google AI Studio e aguarde a liberação do limite. [Limites da API Gemini](https://ai.google.dev/gemini-api/docs/rate-limits)'
+    'O projeto associado à chave atingiu um limite da API. O app usa o OpenRouter quando ele está configurado como reserva. Caso contrário, tenta o Gemini mais uma vez. Confira a cota do projeto no Google AI Studio. [Limites da API Gemini](https://ai.google.dev/gemini-api/docs/rate-limits)'
   ],
   [
     'Por que um modelo está bloqueado?',

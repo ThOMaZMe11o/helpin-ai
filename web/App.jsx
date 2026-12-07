@@ -187,7 +187,7 @@ function Faq() {
         </details>
         <details>
           <summary>O que acontece se o Gemini atingir o limite?</summary>
-          <p>O app tenta novamente. Se você tiver configurado o OpenRouter como provedor reserva, ele pode receber a pergunta e a captura que você incluiu.</p>
+          <p>Se o OpenRouter estiver configurado como reserva, ele recebe a pergunta e a captura incluída. Caso contrário, o app tenta o Gemini mais uma vez.</p>
         </details>
       </div>
       <a className="button button-secondary faq-docs" href="./documentacao/#duvidas-frequentes">Ver todas as dúvidas</a>

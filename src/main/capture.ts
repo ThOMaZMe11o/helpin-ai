@@ -1,4 +1,6 @@
 import { desktopCapturer, screen, type BrowserWindow } from 'electron'
+import { setTimeout as delay } from 'node:timers/promises'
+import { abortable } from './abortable'
 
 export interface CapturedImage {
   base64: string
@@ -7,8 +9,7 @@ export interface CapturedImage {
 
 const MAX_WIDTH = 1600
 const JPEG_QUALITY = 80
-
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+const CAPTURE_TIMEOUT_MS = 3000
 
 /**
  * Captura só o monitor onde a janela do helpin.ai está, reduzida e em JPEG
@@ -16,26 +17,28 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
  */
 export async function captureActiveDisplay(
   win: BrowserWindow,
-  hiddenFromCapture: boolean
+  hiddenFromCapture: boolean,
+  signal: AbortSignal
 ): Promise<CapturedImage | null> {
   // Se a janela não está protegida contra captura, esconde por um instante
   // para a IA não ver o próprio chat.
   const needsHide = !hiddenFromCapture && win.isVisible()
-  if (needsHide) {
-    win.setOpacity(0)
-    await sleep(120)
-  }
-
+  const captureSignal = AbortSignal.any([signal, AbortSignal.timeout(CAPTURE_TIMEOUT_MS)])
   try {
+    captureSignal.throwIfAborted()
+    if (needsHide) {
+      win.setOpacity(0)
+      await delay(120, undefined, { signal: captureSignal })
+    }
     const display = screen.getDisplayMatching(win.getBounds())
-    const scale = display.scaleFactor || 1
-    const sources = await desktopCapturer.getSources({
+    const scale = Math.min(display.scaleFactor || 1, MAX_WIDTH / display.size.width)
+    const sources = await abortable(captureSignal, () => desktopCapturer.getSources({
       types: ['screen'],
       thumbnailSize: {
         width: Math.round(display.size.width * scale),
         height: Math.round(display.size.height * scale)
       }
-    })
+    }))
     const source = sources.find((s) => s.display_id === String(display.id)) ?? sources[0]
     if (!source || source.thumbnail.isEmpty()) return null
 
@@ -45,9 +48,10 @@ export async function captureActiveDisplay(
 
     return { base64: img.toJPEG(JPEG_QUALITY).toString('base64'), mimeType: 'image/jpeg' }
   } catch (err) {
+    signal.throwIfAborted()
     console.error('[capture] falhou:', err)
     return null
   } finally {
-    if (needsHide) win.setOpacity(1)
+    if (needsHide && !win.isDestroyed()) win.setOpacity(1)
   }
 }

@@ -9,7 +9,7 @@ import {
   type StreamEvent
 } from '@shared/types'
 import TitleBar from './components/TitleBar'
-import MessageList from './components/MessageList'
+import MessageList, { type PendingResponse } from './components/MessageList'
 import Composer from './components/Composer'
 import SettingsPanel from './components/SettingsPanel'
 import PlansPanel from './components/PlansPanel'
@@ -105,7 +105,7 @@ function Assistant({ account, expanded, shortcutProblems }: AssistantProps) {
     encryptionAvailable: true
   })
   const [messages, setMessages] = useState<ChatMessage[]>([])
-  const [busyId, setBusyId] = useState<string | null>(null)
+  const [pendingResponse, setPendingResponse] = useState<PendingResponse | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [page, setPage] = useState<'chat' | 'settings' | 'plans'>('chat')
   const [showDocumentation, setShowDocumentation] = useState(false)
@@ -125,34 +125,34 @@ function Assistant({ account, expanded, shortcutProblems }: AssistantProps) {
   }, [])
 
   // Eventos de streaming vindos do processo principal
-  useEffect(() => {
-    return window.api.onStream((e: StreamEvent) => {
-      if (e.requestId !== busyRef.current) return
-      if (e.type === 'chunk') {
-        setMessages((ms) => ms.map((m) => (m.id === e.requestId ? { ...m, text: m.text + e.text } : m)))
-      } else if (e.type === 'notice') {
-        setNotice(e.text)
-      } else if (e.type === 'done') {
-        setMessages((ms) =>
-          ms.map((m) => (m.id === `u-${e.requestId}` ? { ...m, screenSent: e.screenSent } : m))
+  const onStream = useCallback((e: StreamEvent) => {
+    if (e.requestId !== busyRef.current) return
+    if (e.type === 'chunk') {
+      setMessages((ms) => ms.map((m) => (m.id === e.requestId ? { ...m, text: m.text + e.text } : m)))
+    } else if (e.type === 'notice') {
+      setNotice(e.text)
+    } else if (e.type === 'done') {
+      setMessages((ms) =>
+        ms.map((m) => (m.id === `u-${e.requestId}` ? { ...m, screenSent: e.screenSent } : m))
+      )
+      busyRef.current = null
+      setPendingResponse(null)
+      setNotice(null)
+    } else if (e.type === 'error') {
+      setMessages((ms) =>
+        ms.map((m) =>
+          m.id === e.requestId
+            ? { ...m, error: true, text: m.text ? `${m.text}\n\n⚠ ${e.message}` : e.message }
+            : m
         )
-        busyRef.current = null
-        setBusyId(null)
-        setNotice(null)
-      } else if (e.type === 'error') {
-        setMessages((ms) =>
-          ms.map((m) =>
-            m.id === e.requestId
-              ? { ...m, error: true, text: m.text ? `${m.text}\n\n⚠ ${e.message}` : e.message }
-              : m
-          )
-        )
-        busyRef.current = null
-        setBusyId(null)
-        setNotice(null)
-      }
-    })
+      )
+      busyRef.current = null
+      setPendingResponse(null)
+      setNotice(null)
+    }
   }, [])
+
+  useEffect(() => window.api.onStream(onStream), [onStream])
 
   const send = useCallback(
     (text: string) => {
@@ -163,16 +163,18 @@ function Assistant({ account, expanded, shortcutProblems }: AssistantProps) {
       }
       const requestId = newId()
       busyRef.current = requestId
-      setBusyId(requestId)
+      setPendingResponse({ id: requestId, startedAt: performance.now() })
       setNotice(null)
       setMessages((ms) => [
         ...ms,
-        { id: `u-${requestId}`, role: 'user', text, screenSent: settings.sendScreen },
+        { id: `u-${requestId}`, role: 'user', text },
         { id: requestId, role: 'assistant', text: '' }
       ])
-      void window.api.send({ requestId, text })
+      void window.api.send({ requestId, text }).catch(() => {
+        onStream({ requestId, type: 'error', message: 'Não foi possível enviar a pergunta. Tente novamente.' })
+      })
     },
-    [secrets.hasGeminiKey, settings.sendScreen]
+    [onStream, secrets.hasGeminiKey]
   )
 
   const stop = () => {
@@ -182,7 +184,7 @@ function Assistant({ account, expanded, shortcutProblems }: AssistantProps) {
   const newSession = async () => {
     await window.api.newSession()
     busyRef.current = null
-    setBusyId(null)
+    setPendingResponse(null)
     setNotice(null)
     setMessages([])
   }
@@ -245,10 +247,10 @@ function Assistant({ account, expanded, shortcutProblems }: AssistantProps) {
           />
         ) : (
           <>
-            <MessageList messages={messages} busyId={busyId} />
+            <MessageList messages={messages} pendingResponse={pendingResponse} />
             {notice && <div className="banner info">{notice}</div>}
             <Composer
-              busy={busyId !== null}
+              busy={pendingResponse !== null}
               screenOn={settings.sendScreen}
               voiceInput={settings.voiceInput}
               onSend={send}
