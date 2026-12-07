@@ -1,5 +1,6 @@
 import type { CancellationFeedback } from './cancellation'
 import { DEFAULT_GEMINI_MODEL } from './geminiModels'
+import type { OnboardingStep, OnboardingTest } from './onboarding'
 
 export const APP_NAME = 'helpin.ai'
 
@@ -16,6 +17,7 @@ export interface ChatMessage {
 }
 
 export interface Settings {
+  onboardingStep: OnboardingStep | 'done' | null
   theme: Theme
   model: string
   /** Contexto manual: fica fixo no início do prompt */
@@ -36,10 +38,10 @@ export interface SecretsStatus {
   encryptionAvailable: boolean
 }
 
-export interface SendRequest {
-  requestId: string
-  text: string
-}
+export type SendRequest = { requestId: string } & (
+  | { text: string; onboardingTest?: undefined }
+  | { onboardingTest: OnboardingTest }
+)
 
 export type TranscriptionResult = { ok: true; text: string } | { ok: false; error: string }
 
@@ -93,13 +95,19 @@ export const PROFILE_PHOTO_SIZE = 160
 export const AUDIO_MIME_TYPE = 'audio/webm'
 export const MAX_AUDIO_BYTES = 2 * 1024 * 1024
 
+export type ChatProgressPhase =
+  | 'preparing' | 'capturing' | 'sending-image' | 'sending-text'
+  | 'awaiting-image' | 'awaiting-text' | 'retrying'
+
 export type StreamEvent =
+  | { requestId: string; type: 'progress'; phase: ChatProgressPhase }
   | { requestId: string; type: 'chunk'; text: string }
   | { requestId: string; type: 'notice'; text: string }
   | { requestId: string; type: 'done'; screenSent: boolean }
   | { requestId: string; type: 'error'; message: string }
 
 export const DEFAULT_SETTINGS: Settings = {
+  onboardingStep: null,
   theme: 'dark',
   model: DEFAULT_GEMINI_MODEL,
   userContext: '',
@@ -124,6 +132,7 @@ export const IPC = {
   billing: 'account:billing',
   listSupportRequests: 'support:list',
   sendSupportRequest: 'support:send',
+  getAiDiagnostics: 'support:ai-diagnostics',
   sendPasswordReset: 'auth:send-password-reset',
   verifyRecoveryCode: 'auth:verify-recovery-code',
   resetPassword: 'auth:reset-password',

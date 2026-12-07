@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { APP_NAME, type ChatMessage } from '@shared/types'
+import { APP_NAME, type ChatMessage, type ChatProgressPhase } from '@shared/types'
 import Markdown from './Markdown'
 import { IconScreen } from './Icons'
 
 export interface PendingResponse {
   id: string
   startedAt: number
+  phase: ChatProgressPhase
 }
 
 interface Props {
@@ -13,7 +14,17 @@ interface Props {
   pendingResponse: PendingResponse | null
 }
 
-function WaitingIndicator({ startedAt }: { startedAt: number }) {
+const PROGRESS_LABELS: Record<ChatProgressPhase, string> = {
+  preparing: 'Preparando a pergunta',
+  capturing: 'Capturando a tela',
+  'sending-image': 'Enviando a imagem',
+  'sending-text': 'Enviando a pergunta',
+  'awaiting-image': 'Aguardando a análise da imagem',
+  'awaiting-text': 'Aguardando resposta',
+  retrying: 'Tentando novamente'
+}
+
+export function WaitingIndicator({ startedAt, phase }: Pick<PendingResponse, 'startedAt' | 'phase'>) {
   const [seconds, setSeconds] = useState(() => Math.floor((performance.now() - startedAt) / 1000))
 
   useEffect(() => {
@@ -33,7 +44,7 @@ function WaitingIndicator({ startedAt }: { startedAt: number }) {
   return (
     <span className="typing">
       <span className="typing-dots" aria-hidden="true"><i /><i /><i /></span>
-      <span role="status">Aguardando resposta</span>
+      <span role="status">{PROGRESS_LABELS[phase]}</span>
       <span className="typing-timer" role="timer" aria-label="Tempo de espera">{minutes}:{remainder}</span>
     </span>
   )
@@ -42,6 +53,7 @@ function WaitingIndicator({ startedAt }: { startedAt: number }) {
 export default function MessageList({ messages, pendingResponse }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const stick = useRef(true)
+  const phase = pendingResponse?.phase
 
   const onScroll = () => {
     const el = ref.current
@@ -52,7 +64,7 @@ export default function MessageList({ messages, pendingResponse }: Props) {
   useEffect(() => {
     const el = ref.current
     if (el && stick.current) el.scrollTop = el.scrollHeight
-  }, [messages])
+  }, [messages, phase])
 
   if (messages.length === 0) {
     return (
@@ -90,7 +102,7 @@ export default function MessageList({ messages, pendingResponse }: Props) {
                   <Markdown text={m.text} />
                 )
               ) : pendingResponse?.id === m.id ? (
-                <WaitingIndicator startedAt={pendingResponse.startedAt} />
+                <WaitingIndicator startedAt={pendingResponse.startedAt} phase={pendingResponse.phase} />
               ) : null}
             </div>
           )}

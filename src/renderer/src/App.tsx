@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { isOnboardingStep, type OnboardingStep } from '@shared/onboarding'
 import {
   APP_NAME,
   DEFAULT_SETTINGS,
@@ -15,6 +16,7 @@ import SettingsPanel from './components/SettingsPanel'
 import PlansPanel from './components/PlansPanel'
 import SupportPanel from './components/SupportPanel'
 import LoginScreen from './components/LoginScreen'
+import OnboardingPanel from './components/OnboardingPanel'
 import Documentation from './documentation/Documentation'
 
 let counter = 0
@@ -55,6 +57,7 @@ export default function App() {
   if (account) {
     return (
       <Assistant
+        key={account.email}
         account={account}
         expanded={expanded}
         shortcutProblems={shortcutProblems}
@@ -107,7 +110,10 @@ function Assistant({ account, expanded, shortcutProblems }: AssistantProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [pendingResponse, setPendingResponse] = useState<PendingResponse | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const [page, setPage] = useState<'chat' | 'settings' | 'plans'>('chat')
+  const [page, setPage] = useState<'loading' | 'onboarding' | 'chat' | 'settings' | 'plans'>('loading')
+  const [onboardingStep, setOnboardingStep] = useState<OnboardingStep>('connect')
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [loadAttempt, setLoadAttempt] = useState(0)
   const [showDocumentation, setShowDocumentation] = useState(false)
   const [changingTheme, setChangingTheme] = useState(false)
   const [themeError, setThemeError] = useState('')
@@ -115,20 +121,32 @@ function Assistant({ account, expanded, shortcutProblems }: AssistantProps) {
 
   // Estado inicial
   useEffect(() => {
-    void (async () => {
-      const [s, sec] = await Promise.all([window.api.getSettings(), window.api.getSecretsStatus()])
+    let mounted = true
+    const off = window.api.onSettingsChanged(setSettings)
+    void Promise.all([window.api.getSettings(), window.api.getSecretsStatus()]).then(([s, sec]) => {
+      if (!mounted) return
       setSettings(s)
       setSecrets(sec)
-      if (!sec.hasGeminiKey) setPage('settings')
-    })()
-    return window.api.onSettingsChanged(setSettings)
-  }, [])
+      const savedStep = s.onboardingStep
+      if (isOnboardingStep(savedStep) || (!sec.hasGeminiKey && savedStep !== 'done')) {
+        setOnboardingStep(sec.hasGeminiKey && isOnboardingStep(savedStep) ? savedStep : 'connect')
+        setPage('onboarding')
+      } else {
+        setPage('chat')
+      }
+    }, () => {
+      if (mounted) setLoadFailed(true)
+    })
+    return () => { mounted = false; off() }
+  }, [loadAttempt])
 
   // Eventos de streaming vindos do processo principal
   const onStream = useCallback((e: StreamEvent) => {
     if (e.requestId !== busyRef.current) return
     if (e.type === 'chunk') {
       setMessages((ms) => ms.map((m) => (m.id === e.requestId ? { ...m, text: m.text + e.text } : m)))
+    } else if (e.type === 'progress') {
+      setPendingResponse((pending) => pending?.id === e.requestId ? { ...pending, phase: e.phase } : pending)
     } else if (e.type === 'notice') {
       setNotice(e.text)
     } else if (e.type === 'done') {
@@ -163,7 +181,7 @@ function Assistant({ account, expanded, shortcutProblems }: AssistantProps) {
       }
       const requestId = newId()
       busyRef.current = requestId
-      setPendingResponse({ id: requestId, startedAt: performance.now() })
+      setPendingResponse({ id: requestId, startedAt: performance.now(), phase: 'preparing' })
       setNotice(null)
       setMessages((ms) => [
         ...ms,
@@ -212,7 +230,7 @@ function Assistant({ account, expanded, shortcutProblems }: AssistantProps) {
       <TitleBar
         expanded={expanded}
         onOpenSupport={() => setShowDocumentation(true)}
-        assistant={{
+        assistant={page === 'onboarding' || page === 'loading' ? undefined : {
           settings,
           changingTheme,
           onToggleScreen: toggleScreen,
@@ -234,7 +252,18 @@ function Assistant({ account, expanded, shortcutProblems }: AssistantProps) {
       )}
 
       <div className="documentation-background" hidden={showDocumentation}>
-        {page === 'plans' ? (
+        {page === 'loading' ? (
+          <div className="login-status" role="status">
+            <p>{loadFailed ? 'Não foi possível carregar suas configurações.' : 'Carregando…'}</p>
+            {loadFailed && <button className="link" type="button" onClick={() => {
+              setLoadFailed(false)
+              setLoadAttempt((attempt) => attempt + 1)
+            }}>Tentar novamente</button>}
+          </div>
+        ) : page === 'onboarding' ? (
+          <OnboardingPanel initialStep={onboardingStep} secrets={secrets}
+            onSecretsChange={setSecrets} onClose={() => setPage('chat')} />
+        ) : page === 'plans' ? (
           <PlansPanel account={account} onClose={() => { if (!showDocumentation) setPage('settings') }} />
         ) : page === 'settings' ? (
           <SettingsPanel
@@ -243,6 +272,7 @@ function Assistant({ account, expanded, shortcutProblems }: AssistantProps) {
             secrets={secrets}
             onSecretsChange={setSecrets}
             onOpenPlans={() => setPage('plans')}
+            onOpenOnboarding={pendingResponse ? undefined : () => { setOnboardingStep('connect'); setPage('onboarding') }}
             onClose={() => { if (!showDocumentation) setPage('chat') }}
           />
         ) : (

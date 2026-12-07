@@ -1,6 +1,9 @@
 import { app, globalShortcut, ipcMain, powerMonitor, shell, type IpcMainInvokeEvent } from 'electron'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
+import type { AiDiagnostics } from '@shared/diagnostics'
+import { findGeminiModel } from '@shared/geminiModels'
+import { ONBOARDING_QUESTIONS } from '@shared/onboarding'
 import {
   APP_NAME,
   IPC,
@@ -256,6 +259,15 @@ app.whenReady().then(() => {
     requireProfile(event)
     return auth.sendSupportRequest(id, message)
   })
+  ipcMain.handle(IPC.getAiDiagnostics, (event): AiDiagnostics => {
+    if (!trustedFrame(event)) throw new Error('Diagnóstico indisponível.')
+    const current = auth.isActive() ? profile : null
+    return {
+      appVersion: app.getVersion(),
+      selectedModel: current ? findGeminiModel(current.settings.get().model)?.id ?? null : null,
+      requests: current?.chat.getDiagnostics() ?? []
+    }
+  })
 
   ipcMain.handle(IPC.sendPasswordReset, (event, email: unknown) =>
     recoverPassword(event, () => auth.sendPasswordReset(email)))
@@ -282,13 +294,15 @@ app.whenReady().then(() => {
 
   ipcMain.handle(IPC.send, async (event, req: SendRequest) => {
     const { chat, lifetime } = requireProfile(event)
-    if (typeof req?.requestId !== 'string' || typeof req?.text !== 'string') return
-    const text = req.text.trim().slice(0, 50_000)
+    if (typeof req?.requestId !== 'string') return
+    const test = req.onboardingTest
+    if (test !== undefined && test !== 'text' && test !== 'screen') throw new Error('Teste de primeiro acesso inválido.')
+    const text = test ? ONBOARDING_QUESTIONS[test] : 'text' in req && typeof req.text === 'string' ? req.text.trim().slice(0, 50_000) : ''
     if (!text) return
     const emit = (ev: StreamEvent) => {
       if (!lifetime.signal.aborted && !win.win.isDestroyed()) webContents.send(IPC.stream, ev)
     }
-    await chat.send(req.requestId, text, emit)
+    await chat.send(req.requestId, text, emit, test)
   })
   ipcMain.handle(IPC.transcribe, async (event, audio: unknown): Promise<TranscriptionResult> => {
     const { settings, secrets, lifetime } = requireProfile(event)

@@ -46,11 +46,16 @@ export default function Composer({ busy, screenOn, voiceInput, onSend, onStop }:
         </p>
       )}
       <div className="composer">
+        <p className="composer-screen-status" id="composer-screen-status" role="status">
+          {screenOn ? 'A tela será enviada com a pergunta.' : 'Envio de tela pausado.'}
+        </p>
         <textarea
           ref={ref}
           value={text}
           rows={1}
-          placeholder={screenOn ? 'Pergunte (a tela será enviada)…' : 'Pergunte (tela pausada)…'}
+          aria-label="Pergunta"
+          aria-describedby="composer-screen-status"
+          placeholder="Pergunte…"
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {

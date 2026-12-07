@@ -4,10 +4,9 @@ import { APP_NAME, AUDIO_MIME_TYPE } from '@shared/types'
 import type { CapturedImage } from './capture'
 import { History, type HistoryItem } from './history'
 
-export interface ProviderChunk {
-  text?: string
-  promptTokens?: number
-}
+export type ProviderChunk =
+  | { type: 'opened' }
+  | { type: 'data'; text?: string; promptTokens?: number }
 
 export interface ChatInput {
   apiKey: string
@@ -32,11 +31,6 @@ export function isRateLimit(err: unknown): boolean {
   const e = err as { status?: number; code?: number; message?: string }
   if (e?.status === 429 || e?.code === 429) return true
   return /\b429\b|RESOURCE_EXHAUSTED|rate.?limit|quota/i.test(e?.message ?? '')
-}
-
-export function isServiceUnavailable(err: unknown): boolean {
-  const e = err as { status?: number; code?: number }
-  return e?.status === 503 || e?.code === 503
 }
 
 export function errorMessage(err: unknown): string {
@@ -77,10 +71,11 @@ export async function* streamGemini(input: ChatInput): AsyncGenerator<ProviderCh
     }
   })
 
+  yield { type: 'opened' }
   for await (const chunk of stream) {
     const tokens = chunk.usageMetadata?.promptTokenCount
     const text = chunk.text
-    if (text || tokens) yield { text: text || undefined, promptTokens: tokens }
+    if (text || tokens) yield { type: 'data', text: text || undefined, promptTokens: tokens }
   }
 }
 
@@ -159,6 +154,7 @@ export async function* streamOpenRouter(input: ChatInput): AsyncGenerator<Provid
   let pending = ''
   let finished = false
   try {
+    yield { type: 'opened' }
     while (true) {
       const { done, value } = await reader.read()
       pending += decoder.decode(value, { stream: !done })
@@ -180,7 +176,7 @@ export async function* streamOpenRouter(input: ChatInput): AsyncGenerator<Provid
         if (choice?.finish_reason) finished = true
         const text = choice?.delta?.content
         const promptTokens = event.usage?.prompt_tokens
-        if (text || promptTokens) yield { text, promptTokens }
+        if (text || promptTokens) yield { type: 'data', text, promptTokens }
       }
 
       if (done) {

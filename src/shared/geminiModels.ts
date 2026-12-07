@@ -12,6 +12,11 @@ export const GEMINI_MODELS = [
 ] as const
 
 export const DEFAULT_GEMINI_MODEL = GEMINI_MODELS[0].id
+export type GeminiModelId = (typeof GEMINI_MODELS)[number]['id']
+
+export function findGeminiModel(id: string) {
+  return GEMINI_MODELS.find((model) => model.id === id)
+}
 
 const PLAN_LEVEL: Record<Plan, number> = { free: 0, standard: 1, premium: 2 }
 

@@ -2,6 +2,8 @@
 
 Abra o conteúdo sobre o qual você quer perguntar e posicione a janela do helpin.ai nesse monitor. Com o envio de tela ativo, a próxima mensagem inclui uma captura daquele monitor. Cada mensagem usa uma captura feita naquele momento. Se quiser enviar apenas a pergunta escrita, pause a tela pelo ícone de monitor ou pelo atalho.
 
+Enquanto a resposta é preparada, o chat mostra a etapa atual e o tempo de espera. Com a tela ativa, o indicador acompanha a captura, o envio e a espera pela análise. O contador sai quando chega o primeiro trecho da resposta.
+
 - Para entender um erro, pergunte “O que essa mensagem quer dizer e quais passos posso verificar?”.
 - Para encontrar uma função, indique o objetivo, por exemplo “Quero exportar esta planilha em PDF. Onde fica esse recurso?”.
 - Para pedir uma explicação sobre uma área específica, indique a posição, o título ou o texto que você está vendo.

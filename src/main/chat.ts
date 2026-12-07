@@ -1,15 +1,16 @@
 import { setTimeout as delay } from 'node:timers/promises'
-import { GEMINI_FLASH, GEMINI_FLASH_LITE } from '@shared/geminiModels'
-import type { Settings, StreamEvent } from '@shared/types'
+import type { ChatAttemptDiagnostic, ChatDiagnostic, ChatProvider } from '@shared/diagnostics'
+import { findGeminiModel, GEMINI_FLASH, GEMINI_FLASH_LITE } from '@shared/geminiModels'
+import type { OnboardingTest } from '@shared/onboarding'
+import type { ChatProgressPhase, Settings, StreamEvent } from '@shared/types'
 import { abortable } from './abortable'
 import type { CapturedImage } from './capture'
+import { ChatError, chatErrorCode, chatErrorMessage } from './chatErrors'
 import { History, KEEP_RECENT } from './history'
 import { buildSummaryRequest, buildSystemPrompt } from './prompt'
 import {
   errorMessage,
   generateGeminiText,
-  isRateLimit,
-  isServiceUnavailable,
   streamGemini,
   streamOpenRouter,
   type ChatInput
@@ -28,18 +29,29 @@ const FIRST_RESPONSE_DEADLINE_MS = 35_000
 const RETRY_DELAY_MS = 1500
 const RETRY_JITTER_MS = 500
 const SUMMARY_TIMEOUT_MS = 12_000
+const DIAGNOSTIC_HISTORY_LIMIT = 3
 
-class FirstTextTimeout extends Error {}
+const elapsedMs = (since: number) => Math.round(performance.now() - since)
 
 async function readResponse(
-  provider: 'Gemini' | 'OpenRouter',
+  provider: ChatProvider,
   input: ChatInput,
-  onText: (text: string) => void
+  { onText, onProgress }: { onText: (text: string) => void; onProgress: (phase: ChatProgressPhase) => void },
+  attempts: ChatAttemptDiagnostic[]
 ): Promise<{ text: string; promptTokens: number }> {
+  const startedAt = performance.now()
+  const attempt: ChatAttemptDiagnostic = {
+    provider,
+    model: provider === 'Gemini' ? findGeminiModel(input.model)?.id ?? null : null,
+    firstTextMs: null,
+    durationMs: 0,
+    errorCode: null
+  }
   const firstText = new AbortController()
   const signal = AbortSignal.any([input.signal, firstText.signal])
-  const timeout = setTimeout(() => firstText.abort(new FirstTextTimeout(
-    `O ${provider} demorou para começar a responder. Tente novamente.`
+  const timeout = setTimeout(() => firstText.abort(new ChatError(
+    'FIRST_TEXT_TIMEOUT',
+    `O ${provider} ficou ${FIRST_TEXT_TIMEOUT_MS / 1000} segundos sem enviar o primeiro trecho. Tente novamente.`
   )), FIRST_TEXT_TIMEOUT_MS)
   const stream = (provider === 'Gemini' ? streamGemini : streamOpenRouter)({ ...input, signal })
   let text = ''
@@ -47,9 +59,15 @@ async function readResponse(
   let promptTokens = 0
 
   try {
+    signal.throwIfAborted()
+    onProgress(input.image ? 'sending-image' : 'sending-text')
     while (true) {
       const { done, value } = await abortable(signal, () => stream.next())
       if (done) break
+      if (value.type === 'opened') {
+        onProgress(input.image ? 'awaiting-image' : 'awaiting-text')
+        continue
+      }
       if (value.promptTokens) promptTokens = value.promptTokens
       if (!value.text) continue
       text += value.text
@@ -57,19 +75,24 @@ async function readResponse(
         idleTimeout.refresh()
         onText(value.text)
       } else if (text.trim()) {
+        attempt.firstTextMs = elapsedMs(startedAt)
         clearTimeout(timeout)
-        idleTimeout = setTimeout(() => firstText.abort(new Error(
-          `O ${provider} parou de enviar a resposta. Tente novamente.`
+        idleTimeout = setTimeout(() => firstText.abort(new ChatError(
+          'STREAM_IDLE_TIMEOUT',
+          `O ${provider} ficou ${STREAM_IDLE_TIMEOUT_MS / 1000} segundos sem enviar novos trechos. Tente novamente.`
         )), STREAM_IDLE_TIMEOUT_MS)
         onText(text)
       }
     }
-    if (!idleTimeout) throw new Error(`O ${provider} terminou sem enviar uma resposta. Tente novamente.`)
+    if (!idleTimeout) throw new ChatError('EMPTY_RESPONSE', `O ${provider} terminou sem enviar uma resposta. Tente novamente.`)
     return { text, promptTokens }
   } catch (err) {
-    signal.throwIfAborted()
-    throw err
+    const failure = signal.aborted ? signal.reason : err
+    attempt.errorCode = chatErrorCode(failure)
+    throw failure
   } finally {
+    attempt.durationMs = elapsedMs(startedAt)
+    attempts.push(attempt)
     clearTimeout(timeout)
     clearTimeout(idleTimeout)
     void stream.return(undefined).catch(() => {})
@@ -80,8 +103,13 @@ export class ChatService {
   private history = new History()
   private compacting: AbortController | null = null
   private active = new Map<string, AbortController>()
+  private diagnostics: ChatDiagnostic[] = []
 
   constructor(private deps: ChatDeps) {}
+
+  getDiagnostics(): ChatDiagnostic[] {
+    return this.diagnostics.slice()
+  }
 
   reset(): void {
     for (const c of this.active.values()) c.abort()
@@ -95,63 +123,86 @@ export class ChatService {
     this.active.get(requestId)?.abort()
   }
 
-  async send(requestId: string, text: string, emit: (e: StreamEvent) => void): Promise<void> {
+  async send(requestId: string, text: string, emit: (e: StreamEvent) => void, test?: OnboardingTest): Promise<void> {
     const settings = this.deps.getSettings()
+    const sendScreen = test ? test === 'screen' : settings.sendScreen
+    const startedAt = performance.now()
+    const diagnostic: ChatDiagnostic = {
+      capture: sendScreen ? 'skipped' : 'off',
+      captureMs: null,
+      firstTextMs: null,
+      durationMs: 0,
+      errorCode: null,
+      attempts: []
+    }
     const controller = new AbortController()
     const deadline = new AbortController()
-    const startTimeout = setTimeout(() => deadline.abort(), FIRST_RESPONSE_DEADLINE_MS)
+    const startTimeout = setTimeout(() => deadline.abort(new ChatError(
+      'REQUEST_TIMEOUT', 'O tempo para iniciar a resposta foi atingido. Tente novamente.'
+    )), FIRST_RESPONSE_DEADLINE_MS)
     const signal = AbortSignal.any([controller.signal, this.deps.signal, deadline.signal])
+    const onProgress = (phase: ChatProgressPhase) => emit({ requestId, type: 'progress', phase })
     this.active.set(requestId, controller)
 
     try {
       const geminiKey = await abortable(signal, () => this.deps.getKey('gemini'))
       if (!geminiKey) {
-        emit({
-          requestId,
-          type: 'error',
-          message: 'Falta a chave da API do Gemini. Abra as configurações (⚙) e cole a chave do AI Studio.'
-        })
-        return
+        throw new ChatError('MISSING_GEMINI_KEY', 'Falta a chave da API do Gemini. Abra as configurações (⚙) e cole a chave do AI Studio.')
       }
 
       // O print é tirado só agora, depois da pergunta enviada.
       let image: CapturedImage | null = null
-      if (settings.sendScreen) {
-        image = await abortable(signal, () => this.deps.capture(signal))
+      if (sendScreen) {
+        onProgress('capturing')
+        const captureStartedAt = performance.now()
+        diagnostic.capture = 'interrupted'
+        try {
+          image = await abortable(signal, () => this.deps.capture(signal))
+          diagnostic.capture = image ? 'ready' : 'unavailable'
+        } finally {
+          diagnostic.captureMs = elapsedMs(captureStartedAt)
+        }
         if (!image) {
+          if (test === 'screen') {
+            throw new ChatError('CAPTURE_UNAVAILABLE', 'A tela ficou indisponível para o teste. Confira o monitor e tente novamente.')
+          }
           emit({ requestId, type: 'notice', text: 'A captura da tela ficou indisponível. Vou enviar só o texto.' })
         }
       }
 
-      const system = buildSystemPrompt(settings.userContext, this.history.summary)
+      const system = test ? buildSystemPrompt('', '') : buildSystemPrompt(settings.userContext, this.history.summary)
       const base: Omit<ChatInput, 'apiKey' | 'model'> = {
         system,
-        history: [...this.history.items],
+        history: test ? [] : [...this.history.items],
         userText: text,
         image,
         signal
       }
 
       const input = { ...base, apiKey: geminiKey, model: settings.model }
-      let started = false
       const onText = (text: string) => {
-        started = true
-        clearTimeout(startTimeout)
+        if (diagnostic.firstTextMs === null) {
+          diagnostic.firstTextMs = elapsedMs(startedAt)
+          clearTimeout(startTimeout)
+        }
         emit({ requestId, type: 'chunk', text })
       }
+      const ask = (provider: ChatProvider, input: ChatInput) => readResponse(provider, input, { onText, onProgress }, diagnostic.attempts)
 
       let result: Awaited<ReturnType<typeof readResponse>>
       try {
-        result = await readResponse('Gemini', input, onText)
+        result = await ask('Gemini', input)
       } catch (err) {
         signal.throwIfAborted()
-        if (started) throw err
-        const unavailable = isServiceUnavailable(err)
-        const timedOut = err instanceof FirstTextTimeout
+        if (diagnostic.firstTextMs !== null) throw err
+        const code = chatErrorCode(err)
+        const unavailable = code === 'HTTP_503'
+        const timedOut = code === 'FIRST_TEXT_TIMEOUT'
         const useFlashLite = input.model === GEMINI_FLASH.id && (unavailable || timedOut)
-        const limited = !useFlashLite && !unavailable && isRateLimit(err)
+        const limited = code === 'HTTP_429' || code === 'RATE_LIMIT'
         if (!useFlashLite && !unavailable && !limited) throw err
-        const orKey = limited && settings.fallbackModel
+        onProgress('retrying')
+        const orKey = !test && limited && settings.fallbackModel
           ? await abortable(signal, () => this.deps.getKey('openrouter'))
           : null
         if (orKey) {
@@ -162,7 +213,7 @@ export class ChatService {
               ? 'Limite do Gemini atingido. Usando o provedor reserva (OpenRouter): sua tela será enviada a ele.'
               : 'Limite do Gemini atingido. Usando o provedor reserva (OpenRouter).'
           })
-          result = await readResponse('OpenRouter', { ...base, apiKey: orKey, model: settings.fallbackModel }, onText)
+          result = await ask('OpenRouter', { ...base, apiKey: orKey, model: settings.fallbackModel })
           result.promptTokens ||= Math.round((system.length + base.history.reduce((n, h) => n + h.text.length, 0)) / 4)
         } else {
           const reason = timedOut ? 'O Gemini demorou para começar a responder.' : unavailable
@@ -172,34 +223,42 @@ export class ChatService {
           emit({ requestId, type: 'notice', text: `${reason} ${retry}` })
           if (!timedOut) await delay(RETRY_DELAY_MS + Math.random() * RETRY_JITTER_MS, undefined, { signal })
           const retryInput = useFlashLite ? { ...input, model: GEMINI_FLASH_LITE.id } : input
-          result = await readResponse('Gemini', retryInput, onText)
+          result = await ask('Gemini', retryInput)
         }
       }
 
       // Só grava no histórico quando a resposta completa chegou (evita turnos pela metade).
       signal.throwIfAborted()
-      this.history.push({ role: 'user', text, screenSent: Boolean(image) })
-      this.history.push({ role: 'assistant', text: result.text, screenSent: false })
-      if (result.promptTokens) this.history.lastPromptTokens = result.promptTokens
+      if (!test) {
+        this.history.push({ role: 'user', text, screenSent: Boolean(image) })
+        this.history.push({ role: 'assistant', text: result.text, screenSent: false })
+        if (result.promptTokens) this.history.lastPromptTokens = result.promptTokens
+      }
 
       emit({ requestId, type: 'done', screenSent: Boolean(image) })
 
-      if (!this.compacting && this.history.needsCompaction()) {
+      if (!test && !this.compacting && this.history.needsCompaction()) {
         void this.compact(geminiKey, settings.model)
       }
     } catch (err) {
       if (controller.signal.aborted || this.deps.signal.aborted) {
+        diagnostic.errorCode = 'CANCELLED'
         emit({ requestId, type: 'error', message: 'Interrompido.' })
-      } else if (deadline.signal.aborted) {
-        emit({ requestId, type: 'error', message: 'O tempo para iniciar a resposta foi atingido. Tente novamente.' })
-      } else if (isServiceUnavailable(err)) {
-        emit({ requestId, type: 'error', message: 'O provedor de IA está temporariamente indisponível (503). Tente novamente em instantes.' })
       } else {
-        emit({ requestId, type: 'error', message: errorMessage(err) })
+        const failure = deadline.signal.aborted ? deadline.signal.reason : err
+        const code = chatErrorCode(failure)
+        diagnostic.errorCode = code
+        const provider = diagnostic.attempts.at(-1)?.provider ?? 'Gemini'
+        emit({ requestId, type: 'error', message: chatErrorMessage(failure, code, provider) })
       }
     } finally {
       clearTimeout(startTimeout)
       this.active.delete(requestId)
+      if (!this.deps.signal.aborted) {
+        diagnostic.durationMs = elapsedMs(startedAt)
+        this.diagnostics.unshift(diagnostic)
+        this.diagnostics.length = Math.min(this.diagnostics.length, DIAGNOSTIC_HISTORY_LIMIT)
+      }
     }
   }
 

@@ -2,6 +2,7 @@ import { app, safeStorage } from 'electron'
 import { join } from 'path'
 import { constants, copyFileSync, existsSync, readFileSync, writeFileSync, mkdirSync } from 'fs'
 import { canSelectGeminiModel } from '@shared/geminiModels'
+import { isOnboardingStep } from '@shared/onboarding'
 import { DEFAULT_SETTINGS, type Plan, type Settings, type SecretsStatus } from '@shared/types'
 
 export type SecretKind = 'gemini' | 'openrouter'
@@ -46,7 +47,13 @@ export class SettingsStore {
   constructor(directory = app.getPath('userData'), private plan: Plan = 'free') {
     this.file = join(directory, SETTINGS_FILE)
     const saved = readJson<Partial<Settings>>(this.file, {})
-    this.data = { ...DEFAULT_SETTINGS, ...saved, theme: saved?.theme === 'light' ? 'light' : 'dark' }
+    const step = saved?.onboardingStep
+    this.data = {
+      ...DEFAULT_SETTINGS,
+      ...saved,
+      theme: saved?.theme === 'light' ? 'light' : 'dark',
+      onboardingStep: isOnboardingStep(step) || step === 'done' ? step : null
+    }
   }
 
   get(): Settings {
@@ -62,6 +69,7 @@ export class SettingsStore {
 
   update(patch: Partial<Settings>): Settings {
     const next: Settings = { ...this.data }
+    if (isOnboardingStep(patch.onboardingStep) || patch.onboardingStep === 'done') next.onboardingStep = patch.onboardingStep
     if (patch.theme === 'light' || patch.theme === 'dark') next.theme = patch.theme
     if (patch.model !== undefined) {
       if (!canSelectGeminiModel(patch.model, this.plan)) {

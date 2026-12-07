@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { MAX_SUPPORT_MESSAGE_LENGTH, type SupportRequest } from '@shared/types'
 import { IconSend } from './Icons'
+import SupportDiagnostics from './SupportDiagnostics'
 
 const dateFormat = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 
@@ -68,7 +69,14 @@ export default function SupportPanel({ signedIn, active }: Props) {
     }
   }
 
-  if (!signedIn) return <p className="support-muted">Entre na sua conta para enviar uma dúvida ao suporte.</p>
+  if (!signedIn) {
+    return (
+      <>
+        <p className="support-muted">Entre na sua conta para enviar uma dúvida ao suporte.</p>
+        <SupportDiagnostics />
+      </>
+    )
+  }
 
   return (
     <>
@@ -91,6 +99,8 @@ export default function SupportPanel({ signedIn, active }: Props) {
           {sendError && <p className="bad" role="alert">{sendError}</p>}
         </div>
       </form>
+
+      <SupportDiagnostics />
 
       <section aria-labelledby="support-requests">
         <header className="support-requests-header">

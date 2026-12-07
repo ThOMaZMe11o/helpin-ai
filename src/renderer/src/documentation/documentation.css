@@ -367,6 +367,7 @@
 .docs-support h2 { margin: 0; font-size: 1rem; }
 .docs-support p { margin: 5px 0 0; }
 .support-muted, .support-requests time { color: var(--docs-muted); }
+.support-diagnostics .docs-action { margin-top: 9px; font: inherit; font-weight: 650; cursor: pointer; }
 .support-form { display: grid; gap: 7px; }
 .support-form label { font-weight: 650; }
 .support-form textarea {

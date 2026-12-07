@@ -214,7 +214,8 @@ code.inline { background: var(--panel-2); padding: 1px 5px; border-radius: 4px; 
 .banner.warn { background: var(--warn-bg); color: var(--warn); margin-top: 8px; }
 
 /* Entrada */
-.composer { display: flex; gap: 8px; align-items: flex-end; padding: 10px; border-top: 1px solid var(--border); background: var(--panel); }
+.composer { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: flex-end; padding: 8px 10px 10px; border-top: 1px solid var(--border); background: var(--panel); }
+.composer-screen-status { flex-basis: 100%; margin: 0; color: var(--muted); font-size: 11px; }
 .composer textarea {
   flex: 1; min-width: 0; resize: none; field-sizing: content; overflow-y: auto;
   border: 1px solid var(--border); border-radius: 10px; background: var(--bg);

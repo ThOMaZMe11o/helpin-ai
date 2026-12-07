@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
+import type { AiDiagnostics } from '@shared/diagnostics'
 import {
   IPC,
   type AccountUpdateResult,
@@ -35,6 +36,7 @@ const api = {
   billing: (request: BillingRequest): Promise<BillingResult> => ipcRenderer.invoke(IPC.billing, request),
   listSupportRequests: (): Promise<SupportListResult> => ipcRenderer.invoke(IPC.listSupportRequests),
   sendSupportRequest: (id: string, message: string): Promise<SupportSendResult> => ipcRenderer.invoke(IPC.sendSupportRequest, id, message),
+  getAiDiagnostics: (): Promise<AiDiagnostics> => ipcRenderer.invoke(IPC.getAiDiagnostics),
   sendPasswordReset: (email: string): Promise<AuthOperationResult> => ipcRenderer.invoke(IPC.sendPasswordReset, email),
   verifyRecoveryCode: (email: string, token: string): Promise<AuthOperationResult> => ipcRenderer.invoke(IPC.verifyRecoveryCode, email, token),
   resetPassword: (password: string): Promise<AuthOperationResult> => ipcRenderer.invoke(IPC.resetPassword, password),
