@@ -46,6 +46,19 @@ export const IconShrink = make(<path d="M14 10l7-7M10 14l-7 7M20 10h-6V4M4 14h6v
 export const IconClose = make(<path d="M6 6l12 12M18 6L6 18" />)
 export const IconCheck = make(<path d="m5 12 4 4L19 6" />)
 export const IconChevronDown = make(<path d="m6 9 6 6 6-6" />)
+export const IconSearch = make(<><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" /></>)
+export const IconArrowLeft = make(<path d="m11 5-7 7 7 7M4 12h16" />)
+export const IconArrowRight = make(<path d="M4 12h16m-7-7 7 7-7 7" />)
+export const IconList = make(<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" />)
+export const IconDownload = make(<path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4" />)
+export const IconTerminal = make(<><rect x="3" y="4" width="18" height="16" rx="2" /><path d="m7 8 4 4-4 4m6 0h4" /></>)
+export const IconBook = make(<path d="M12 6c-2-2-6-2-9-1v14c3-1 7-1 9 1 2-2 6-2 9-1V5c-3-1-7-1-9 1Zm0 0v14" />)
+export const IconSupport = make(
+  <>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-2.9 2-2.9 4m0 3h.01" />
+  </>
+)
 export const IconLock = make(<><rect x="5" y="10" width="14" height="11" rx="2" /><path d="M8 10V7a4 4 0 1 1 8 0v3" /></>)
 export const IconSend = make(<path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z" />)
 export const IconMic = make(

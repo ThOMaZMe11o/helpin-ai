@@ -13,7 +13,9 @@ import MessageList from './components/MessageList'
 import Composer from './components/Composer'
 import SettingsPanel from './components/SettingsPanel'
 import PlansPanel from './components/PlansPanel'
+import SupportPanel from './components/SupportPanel'
 import LoginScreen from './components/LoginScreen'
+import Documentation from './documentation/Documentation'
 
 let counter = 0
 const newId = () => `${Date.now().toString(36)}-${(counter++).toString(36)}`
@@ -23,6 +25,7 @@ export default function App() {
   const [restoreFailed, setRestoreFailed] = useState(false)
   const [accountAttempt, setAccountAttempt] = useState(0)
   const [expanded, setExpanded] = useState(false)
+  const [showDocumentation, setShowDocumentation] = useState(false)
   const [shortcutProblems, setShortcutProblems] = useState<string[]>([])
 
   useEffect(() => {
@@ -61,7 +64,7 @@ export default function App() {
 
   return (
     <div className="app">
-      <TitleBar expanded={expanded} />
+      <TitleBar expanded={expanded} onOpenSupport={() => setShowDocumentation(true)} />
       {restoreFailed && (
         <div className="banner warn restore-session" role="status">
           <span>Não foi possível restaurar sua sessão. Aguarde um pouco e tente novamente.</span>
@@ -72,12 +75,18 @@ export default function App() {
           }}>Tentar novamente</button>
         </div>
       )}
-      {account === undefined
-        ? <p className="login-status" role="status">Carregando…</p>
-        : <LoginScreen onSignIn={(currentAccount) => {
-          setRestoreFailed(false)
-          setAccount(currentAccount)
-        }} />}
+      <div className="documentation-background" hidden={showDocumentation}>
+        {account === undefined
+          ? <p className="login-status" role="status">Carregando…</p>
+          : <LoginScreen onSignIn={(currentAccount) => {
+            setRestoreFailed(false)
+            setAccount(currentAccount)
+          }} />}
+      </div>
+      {showDocumentation && (
+        <Documentation onBack={() => setShowDocumentation(false)}
+          renderSupport={(active) => <SupportPanel signedIn={false} active={active} />} />
+      )}
     </div>
   )
 }
@@ -99,6 +108,7 @@ function Assistant({ account, expanded, shortcutProblems }: AssistantProps) {
   const [busyId, setBusyId] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [page, setPage] = useState<'chat' | 'settings' | 'plans'>('chat')
+  const [showDocumentation, setShowDocumentation] = useState(false)
   const [changingTheme, setChangingTheme] = useState(false)
   const [themeError, setThemeError] = useState('')
   const busyRef = useRef<string | null>(null)
@@ -199,13 +209,17 @@ function Assistant({ account, expanded, shortcutProblems }: AssistantProps) {
     <div className="app">
       <TitleBar
         expanded={expanded}
+        onOpenSupport={() => setShowDocumentation(true)}
         assistant={{
           settings,
           changingTheme,
           onToggleScreen: toggleScreen,
           onToggleTheme: toggleTheme,
           onNewSession: newSession,
-          onOpenSettings: () => setPage('settings')
+          onOpenSettings: () => {
+            setShowDocumentation(false)
+            setPage('settings')
+          }
         }}
       />
 
@@ -217,29 +231,35 @@ function Assistant({ account, expanded, shortcutProblems }: AssistantProps) {
         </div>
       )}
 
-      {page === 'plans' ? (
-        <PlansPanel account={account} onClose={() => setPage('settings')} />
-      ) : page === 'settings' ? (
-        <SettingsPanel
-          account={account}
-          settings={settings}
-          secrets={secrets}
-          onSecretsChange={setSecrets}
-          onOpenPlans={() => setPage('plans')}
-          onClose={() => setPage('chat')}
-        />
-      ) : (
-        <>
-          <MessageList messages={messages} busyId={busyId} />
-          {notice && <div className="banner info">{notice}</div>}
-          <Composer
-            busy={busyId !== null}
-            screenOn={settings.sendScreen}
-            voiceInput={settings.voiceInput}
-            onSend={send}
-            onStop={stop}
+      <div className="documentation-background" hidden={showDocumentation}>
+        {page === 'plans' ? (
+          <PlansPanel account={account} onClose={() => { if (!showDocumentation) setPage('settings') }} />
+        ) : page === 'settings' ? (
+          <SettingsPanel
+            account={account}
+            settings={settings}
+            secrets={secrets}
+            onSecretsChange={setSecrets}
+            onOpenPlans={() => setPage('plans')}
+            onClose={() => { if (!showDocumentation) setPage('chat') }}
           />
-        </>
+        ) : (
+          <>
+            <MessageList messages={messages} busyId={busyId} />
+            {notice && <div className="banner info">{notice}</div>}
+            <Composer
+              busy={busyId !== null}
+              screenOn={settings.sendScreen}
+              voiceInput={settings.voiceInput}
+              onSend={send}
+              onStop={stop}
+            />
+          </>
+        )}
+      </div>
+      {showDocumentation && (
+        <Documentation onBack={() => setShowDocumentation(false)}
+          renderSupport={(active) => <SupportPanel signedIn active={active} />} />
       )}
     </div>
   )

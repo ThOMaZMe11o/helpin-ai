@@ -11,7 +11,8 @@ import {
   IconScreen,
   IconScreenOff,
   IconShrink,
-  IconSun
+  IconSun,
+  IconSupport
 } from './Icons'
 
 interface AssistantControls {
@@ -26,6 +27,7 @@ interface AssistantControls {
 interface Props {
   expanded: boolean
   assistant?: AssistantControls
+  onOpenSupport?: () => void
 }
 
 const pretty = (s: string) => s.replace('CommandOrControl', 'Ctrl')
@@ -70,12 +72,11 @@ function ChatControls({
       <button className="icon-btn" onClick={onOpenSettings} title="Configurações">
         <IconGear />
       </button>
-      <span className="sep" />
     </>
   )
 }
 
-export default function TitleBar({ expanded, assistant }: Props) {
+export default function TitleBar({ expanded, assistant, onOpenSupport }: Props) {
   return (
     <header className="titlebar">
       <div className="title">
@@ -84,6 +85,12 @@ export default function TitleBar({ expanded, assistant }: Props) {
       </div>
       <div className="controls">
         {assistant && <ChatControls {...assistant} />}
+        {onOpenSupport && (
+          <button className="icon-btn" type="button" aria-label="Suporte" title="Suporte" onClick={onOpenSupport}>
+            <IconSupport />
+          </button>
+        )}
+        {(assistant || onOpenSupport) && <span className="sep" />}
         <button className="icon-btn" onClick={() => window.api.windowAction('minimize')} title="Minimizar">
           <IconMin />
         </button>

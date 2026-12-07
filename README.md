@@ -5,7 +5,7 @@ quando você faz uma pergunta e responde com o Gemini.
 
 ## Como rodar (Windows)
 
-1. Instale o **Node.js 22 ou mais novo** (https://nodejs.org).
+1. Instale uma versão LTS do **Node.js** a partir da versão 22.12 (https://nodejs.org).
 2. Copie `.env.example` para `.env.local` e preencha a URL e a chave publicável (`sb_publishable_`)
    do projeto Supabase. Obtenha os valores pelo botão **Connect** no painel do Supabase.
 3. Abra um terminal na pasta do projeto e rode:
@@ -83,6 +83,15 @@ No Modo Teste, a conta volta ao Free assim que o cancelamento é confirmado.
 5. Abra **Configurações → Conta → Ver planos** e faça uma assinatura no Modo Teste com um cartão de
    teste da AbacatePay. Volte ao app para confirmar a atualização do plano e a liberação dos modelos.
    [Como testar assinaturas](https://docs.abacatepay.com/pages/cobrar/assinaturas#testar-no-modo-teste)
+
+## Suporte no app
+
+Clique no ícone **Suporte** para abrir a documentação antes ou depois do login.
+
+Em **Falar com o suporte**, usuários conectados podem enviar dúvidas e consultar respostas.
+As solicitações ficam na tabela `support_requests` do Supabase. Para responder, abra a tabela no
+**Table Editor**, localize a
+solicitação e preencha o campo `response`. A resposta aparece quando o usuário atualiza o painel.
 
 ## Landing page
 
