@@ -44,6 +44,9 @@ export const IconMin = make(<path d="M5 12h14" />)
 export const IconExpand = make(<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />)
 export const IconShrink = make(<path d="M14 10l7-7M10 14l-7 7M20 10h-6V4M4 14h6v6" />)
 export const IconClose = make(<path d="M6 6l12 12M18 6L6 18" />)
+export const IconCheck = make(<path d="m5 12 4 4L19 6" />)
+export const IconChevronDown = make(<path d="m6 9 6 6 6-6" />)
+export const IconLock = make(<><rect x="5" y="10" width="14" height="11" rx="2" /><path d="M8 10V7a4 4 0 1 1 8 0v3" /></>)
 export const IconSend = make(<path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z" />)
 export const IconMic = make(
   <>

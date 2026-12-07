@@ -104,7 +104,7 @@ app.whenReady().then(() => {
 
   const openProfile = (account: VerifiedAccount) => {
     const directory = accountDirectory(account.profileKey)
-    const settings = new SettingsStore(directory)
+    const settings = new SettingsStore(directory, account.plan)
     const secrets = new SecretStore(directory)
     const photo = new ProfilePhotoStore(directory)
     const lifetime = new AbortController()

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { APP_NAME, DEFAULT_SETTINGS, SHORTCUTS, type AuthAccount, type SecretsStatus, type Settings } from '@shared/types'
 import AccountCard from './AccountCard'
+import GeminiModelSelect from './GeminiModelSelect'
 import { IconEye, IconEyeOff, IconTrash } from './Icons'
 
 interface Props {
@@ -13,7 +14,6 @@ interface Props {
 
 const pretty = (s: string) => s.replace('CommandOrControl', 'Ctrl')
 export default function SettingsPanel({ account, settings, secrets, onSecretsChange, onClose }: Props) {
-  const [model, setModel] = useState(settings.model)
   const [fallbackModel, setFallbackModel] = useState(settings.fallbackModel)
   const [userContext, setUserContext] = useState(settings.userContext)
   const [hideFromCapture, setHideFromCapture] = useState(settings.hideFromCapture)
@@ -78,7 +78,7 @@ export default function SettingsPanel({ account, settings, secrets, onSecretsCha
   const save = async () => {
     setPending(true)
     try {
-      const saved = await window.api.setSettings({ model, fallbackModel, userContext, hideFromCapture, voiceInput })
+      const saved = await window.api.setSettings({ fallbackModel, userContext, hideFromCapture, voiceInput })
       if (geminiKey.trim()) {
         hideGeminiKey()
         setGeminiKeyError('')
@@ -201,11 +201,7 @@ export default function SettingsPanel({ account, settings, secrets, onSecretsCha
         />
       </label>
 
-      <label>
-        Modelo do Gemini
-        <input value={model} onChange={(e) => setModel(e.target.value)} placeholder="gemini-3.7-flash" />
-        <small>Confirme no AI Studio um modelo Flash liberado no plano gratuito.</small>
-      </label>
+      <GeminiModelSelect model={settings.model} plan={account.plan} />
 
       <label>
         Contexto fixo (opcional)

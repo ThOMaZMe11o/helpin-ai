@@ -17,8 +17,8 @@ quando você faz uma pergunta e responde com o Gemini.
    abra o link recebido por e-mail e volte ao aplicativo para entrar.
 5. Na primeira vez a tela de configurações abre sozinha. Cole a **chave da API do Gemini**
    (crie em https://aistudio.google.com/apikey) e clique em Salvar.
-6. Confirme no AI Studio qual modelo Flash está liberado no plano gratuito e, se precisar,
-   troque o campo "Modelo do Gemini" (o padrão é `gemini-3.7-flash`).
+6. Selecione o **Modelo do Gemini** entre as opções liberadas no plano da sua conta. A escolha é
+   salva na hora e vale para a próxima mensagem. A chave precisa ter acesso ao modelo na API do Gemini.
 
 Outros comandos: `npm run build` (compila), `npm start` (roda a versão compilada),
 `npm run typecheck` (checa os tipos) e `npm run dist` (gera o instalador .exe em `dist/`).

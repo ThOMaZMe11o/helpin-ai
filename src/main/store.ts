@@ -1,7 +1,8 @@
 import { app, safeStorage } from 'electron'
 import { join } from 'path'
 import { constants, copyFileSync, existsSync, readFileSync, writeFileSync, mkdirSync } from 'fs'
-import { DEFAULT_SETTINGS, type Settings, type SecretsStatus } from '@shared/types'
+import { canSelectGeminiModel } from '@shared/geminiModels'
+import { DEFAULT_SETTINGS, type Plan, type Settings, type SecretsStatus } from '@shared/types'
 
 export type SecretKind = 'gemini' | 'openrouter'
 
@@ -42,20 +43,32 @@ export class SettingsStore {
   private data: Settings
   private readonly file: string
 
-  constructor(directory = app.getPath('userData')) {
+  constructor(directory = app.getPath('userData'), private plan: Plan = 'free') {
     this.file = join(directory, SETTINGS_FILE)
     const saved = readJson<Partial<Settings>>(this.file, {})
     this.data = { ...DEFAULT_SETTINGS, ...saved, theme: saved?.theme === 'light' ? 'light' : 'dark' }
   }
 
   get(): Settings {
-    return { ...this.data }
+    const settings = { ...this.data }
+    if (!canSelectGeminiModel(settings.model, this.plan)) settings.model = DEFAULT_SETTINGS.model
+    return settings
+  }
+
+  setPlan(plan: Plan): Settings {
+    this.plan = plan
+    return this.get()
   }
 
   update(patch: Partial<Settings>): Settings {
     const next: Settings = { ...this.data }
     if (patch.theme === 'light' || patch.theme === 'dark') next.theme = patch.theme
-    if (typeof patch.model === 'string' && patch.model.trim()) next.model = patch.model.trim()
+    if (patch.model !== undefined) {
+      if (!canSelectGeminiModel(patch.model, this.plan)) {
+        throw new Error('Este modelo do Gemini não está disponível no seu plano.')
+      }
+      next.model = patch.model
+    }
     if (typeof patch.fallbackModel === 'string') next.fallbackModel = patch.fallbackModel.trim()
     if (typeof patch.userContext === 'string') next.userContext = patch.userContext.slice(0, 8000)
     if (typeof patch.sendScreen === 'boolean') next.sendScreen = patch.sendScreen

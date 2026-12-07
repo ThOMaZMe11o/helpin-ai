@@ -1,3 +1,5 @@
+import { DEFAULT_GEMINI_MODEL } from './geminiModels'
+
 export const APP_NAME = 'helpin.ai'
 
 export type Theme = 'light' | 'dark'
@@ -74,7 +76,7 @@ export type StreamEvent =
 
 export const DEFAULT_SETTINGS: Settings = {
   theme: 'dark',
-  model: 'gemini-3.7-flash',
+  model: DEFAULT_GEMINI_MODEL,
   userContext: '',
   sendScreen: true,
   voiceInput: false,
