@@ -3,6 +3,7 @@ import logo from '../src/main/assets/logotype.png'
 import appPreview from './assets/app-preview.png'
 import lightPreview from './assets/app-preview-light.png'
 import { DesktopDetails, SharingDetails, UseCases } from './DesktopDetails.jsx'
+import SiteLayout from './SiteLayout.jsx'
 
 const installerUrl = './downloads/helpin.ai-setup.exe'
 const installerName = 'helpin.ai-setup.exe'
@@ -33,15 +34,6 @@ const steps = [
   ['Conecte o Gemini', 'Crie sua chave da API no Google AI Studio e cole-a nas configurações do app.'],
   ['Faça a primeira pergunta', 'Abra a janela com Ctrl + Shift + Espaço. Escolha se quer incluir a tela e envie sua pergunta.']
 ]
-
-function Brand() {
-  return (
-    <a className="brand" href="#inicio" aria-label="helpin.ai, início">
-      <img src={logo} alt="" width="34" height="34" />
-      <span>helpin.ai</span>
-    </a>
-  )
-}
 
 function WorkspacePreview() {
   const [theme, setTheme] = useState('dark')
@@ -222,21 +214,7 @@ export default function App() {
   const installerAvailable = installerStatus === 'available'
 
   return (
-    <>
-      <a className="skip-link" href="#conteudo">Pular para o conteúdo</a>
-      <header className="site-header" id="inicio">
-        <div className="container navigation">
-          <Brand />
-          <nav aria-label="Navegação principal">
-            <a href="#app-desktop">App desktop</a>
-            <a href="#recursos">Recursos</a>
-            <a href="#como-funciona">Instalação</a>
-            <a href="#duvidas">Dúvidas</a>
-          </nav>
-          <a className="button button-header" href="#download">Baixar</a>
-        </div>
-      </header>
-
+    <SiteLayout>
       <main id="conteudo">
         <section className="hero container" aria-labelledby="hero-title">
           <div className="hero-copy">
@@ -279,25 +257,6 @@ export default function App() {
           </div>
         </section>
       </main>
-
-      <footer className="container site-footer">
-        <div className="footer-brand">
-          <Brand />
-          <p>Assistente de IA para Windows.</p>
-        </div>
-        <nav aria-label="Produto">
-          <h2>Produto</h2>
-          <a href="#recursos">Recursos</a>
-          <a href="#app-desktop">App desktop</a>
-          <a href="#privacidade">Privacidade</a>
-        </nav>
-        <nav aria-label="Primeiros passos">
-          <h2>Primeiros passos</h2>
-          <a href="#como-funciona">Instalação</a>
-          <a href="#duvidas">Dúvidas</a>
-          <a href="#download">Baixar</a>
-        </nav>
-      </footer>
-    </>
+    </SiteLayout>
   )
 }

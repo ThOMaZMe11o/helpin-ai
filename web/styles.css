@@ -45,7 +45,8 @@ button, summary { font: inherit; }
 .brand img { display: block; object-fit: contain; }
 nav { display: flex; align-items: center; gap: clamp(18px, 3vw, 35px); }
 nav a { color: var(--muted); font-size: 0.9375rem; font-weight: 600; }
-nav a:hover { color: var(--blue); }
+nav a:hover, nav a[aria-current='page'] { color: var(--blue); }
+.navigation nav a[aria-current='page'] { text-decoration: underline; text-underline-offset: 6px; }
 .button {
   display: inline-flex; justify-content: center; align-items: center; min-height: 48px;
   padding: 10px 21px; border-radius: 999px; border: 1px solid transparent; font-weight: 650;
@@ -289,16 +290,54 @@ kbd { padding: 2px 4px; border: 1px solid #d7e1f8; border-radius: 4px; color: #3
 .site-footer nav { display: grid; justify-items: start; gap: 5px; }
 .site-footer nav h2 { margin-bottom: 4px; font-size: 0.9375rem; letter-spacing: 0; }
 
+.plans-page {
+  background: linear-gradient(180deg, #f0f4ff 0%, #f9faff 48%, var(--paper) 86%);
+}
+.plans-content { max-width: 1080px; padding-block: clamp(44px, 8vw, 105px) clamp(40px, 7vw, 82px); }
+.plans-intro { text-align: center; }
+.plans-intro h1 { font-size: clamp(2.55rem, 7.2vw, 5rem); text-wrap: balance; }
+.plans-intro p {
+  max-width: 47ch; margin: 18px auto 0; color: var(--muted);
+  font-size: clamp(1rem, 2vw, 1.125rem); text-wrap: pretty;
+}
+.plans-grid {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px;
+  margin: clamp(27px, 5vw, 49px) 0 0; padding: 0; list-style: none;
+}
+.plan-card {
+  display: grid; grid-template-rows: auto 1fr auto; gap: 12px; min-height: 218px;
+  padding: clamp(18px, 3vw, 30px); border: 1px solid var(--line); border-radius: 18px;
+  background: var(--paper); box-shadow: 0 10px 25px #162e7510;
+}
+.plan-card h2 { font-size: clamp(1.65rem, 3vw, 2.15rem); }
+.plan-description { color: var(--muted); text-wrap: pretty; }
+.plan-price { padding-top: 14px; border-top: 1px solid var(--line); color: var(--blue); font-weight: 700; }
+.plan-card[data-plan='standard'] { border-color: #bccbfa; background: #f3f6ff; }
+.plan-card[data-plan='premium'] {
+  border-color: #34487d; background: linear-gradient(145deg, #263b73, #172644 85%); color: #fff;
+}
+.plan-card[data-plan='premium'] .plan-description { color: #e0e8ff; }
+.plan-card[data-plan='premium'] .plan-price { border-color: #566a9b; color: #cfdbff; }
+.plans-availability {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px 28px;
+  margin-top: 24px; padding-top: 22px; border-top: 1px solid var(--line); color: var(--muted);
+}
+.plans-availability strong { color: var(--ink); font-weight: 650; }
+.plans-availability .button { flex: none; color: var(--ink); }
+
 @media (max-width: 900px) {
   .editor { inset: 14% 20% 11% 6%; }
   .app-preview { right: 8%; width: min(44%, 285px); }
 }
 
+@media (max-width: 800px) {
+  .navigation { grid-template-columns: 1fr auto; gap: 8px; padding-block: 10px; }
+  .navigation nav { grid-area: 2 / 1 / 3 / -1; flex-wrap: wrap; justify-content: space-between; gap: 5px 10px; }
+  .button-header { grid-area: 1 / 2; }
+}
+
 @media (max-width: 690px) {
   .container { width: calc(100% - 36px); }
-  .navigation { grid-template-columns: 1fr auto; gap: 8px; padding-block: 10px; }
-  .navigation nav { grid-area: 2 / 1 / 3 / -1; justify-content: space-between; gap: 7px; }
-  .button-header { grid-area: 1 / 2; }
   .hero { padding-top: 45px; }
   .workspace-stage { min-height: 0; aspect-ratio: 1.36; border-radius: 15px; }
   .editor { inset: 12% 23% 11% 5%; box-shadow: 0 7px 12px #283c9340; }
@@ -318,9 +357,13 @@ kbd { padding: 2px 4px; border: 1px solid #d7e1f8; border-radius: 4px; color: #3
   .download-section { padding-block: 49px 60px; }
   .site-footer { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .footer-brand { grid-column: 1 / -1; }
+  .plans-grid { grid-template-columns: 1fr; gap: 12px; }
+  .plan-card { min-height: 0; }
+  .plans-availability { align-items: flex-start; flex-direction: column; }
 }
 
 @media (max-width: 400px) {
+  .navigation nav { justify-content: center; }
   .navigation nav a { font-size: 0.875rem; }
   h1 { font-size: clamp(2.62rem, 11.5vw, 3.25rem); }
   .hero-actions .button { min-height: 44px; padding-inline: 11px; font-size: 0.875rem; }
