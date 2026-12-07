@@ -26,7 +26,7 @@ if (app.getPath('userData') === join(appData, APP_NAME)) {
   app.setPath('userData', profile)
 }
 
-if (process.platform === 'win32') app.setAppUserModelId('ai.help.app')
+if (process.platform === 'win32' && app.isPackaged) app.setAppUserModelId('ai.help.app')
 
 if (!app.requestSingleInstanceLock()) {
   app.quit()

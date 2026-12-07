@@ -1,7 +1,8 @@
-import { BrowserWindow, nativeTheme, screen, shell } from 'electron'
+import { app, BrowserWindow, nativeTheme, screen, shell } from 'electron'
 import { join } from 'path'
 import { APP_NAME, IPC, type Settings, type Theme } from '@shared/types'
 import appIcon from './assets/logotype.png?asset'
+import windowsIcon from './assets/logotype.ico?asset'
 
 const COMPACT = { width: 420, height: 680 }
 const LARGE = { width: 820, height: 820 }
@@ -15,6 +16,7 @@ export class AppWindow {
   constructor({ hideFromCapture, theme }: Pick<Settings, 'hideFromCapture' | 'theme'>) {
     nativeTheme.themeSource = theme
     const area = screen.getPrimaryDisplay().workArea
+    const isWindowsDev = process.platform === 'win32' && !app.isPackaged
     this.win = new BrowserWindow({
       ...COMPACT,
       x: area.x + area.width - COMPACT.width - MARGIN,
@@ -26,7 +28,7 @@ export class AppWindow {
       show: false,
       alwaysOnTop: true,
       title: APP_NAME,
-      icon: appIcon,
+      icon: isWindowsDev ? windowsIcon : appIcon,
       webPreferences: {
         preload: join(__dirname, '../preload/index.js'),
         contextIsolation: true,
@@ -34,6 +36,10 @@ export class AppWindow {
         sandbox: true
       }
     })
+
+    if (isWindowsDev) {
+      this.win.setAppDetails({ appId: 'ai.help.app.dev', appIconPath: windowsIcon })
+    }
 
     // Fica acima de tudo, inclusive de apps em tela cheia.
     this.win.setAlwaysOnTop(true, 'screen-saver')

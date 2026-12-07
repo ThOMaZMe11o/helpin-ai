@@ -11,7 +11,11 @@
     "build": "electron-vite build",
     "start": "electron-vite preview",
     "typecheck": "tsc -p tsconfig.node.json --noEmit && tsc -p tsconfig.web.json --noEmit",
-    "dist": "electron-vite build && electron-builder --win"
+    "dist": "electron-vite build && electron-builder --win",
+    "dist:release": "electron-vite build && electron-builder --win --publish never --config.forceCodeSigning=true",
+    "web:dev": "vite web --host 127.0.0.1",
+    "web:build": "vite build web --base ./",
+    "web:prepare-download": "node web/scripts/prepare-download.mjs"
   },
   "build": {
     "appId": "ai.help.app",
@@ -22,7 +26,7 @@
     ],
     "win": {
       "target": "nsis",
-      "icon": "src/main/assets/logotype.png"
+      "icon": "src/main/assets/logotype.ico"
     }
   },
   "devDependencies": {

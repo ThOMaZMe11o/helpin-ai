@@ -19,6 +19,26 @@ quando você faz uma pergunta e responde com o Gemini.
 Outros comandos: `npm run build` (compila), `npm start` (roda a versão compilada),
 `npm run typecheck` (checa os tipos) e `npm run dist` (gera o instalador .exe em `dist/`).
 
+## Landing page
+
+A landing page usa React com Vite e fica em `web/`. Execute `npm run web:dev` na raiz para abrir a prévia local.
+O comando `npm run web:build` gera o site estático em `web/dist/`.
+
+### Instalador para distribuição
+
+Configure no Electron Builder uma credencial Authenticode de um emissor confiável pelo Windows.
+Execute esta sequência no Windows para gerar a versão assinada e preparar o download da landing page.
+
+```powershell
+npm run dist:release
+npm run web:prepare-download
+npm run web:build
+```
+
+`dist:release` exige assinatura. A preparação do download e o build do site validam a assinatura
+do instalador antes de disponibilizá-lo. `npm run dist` continua disponível para testes locais.
+O SmartScreen também considera a reputação do arquivo e do editor ao avaliar o download.
+
 ## Atalhos
 
 | Atalho | O que faz |

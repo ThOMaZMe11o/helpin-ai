@@ -8,6 +8,7 @@
     "esModuleInterop": true,
     "skipLibCheck": true,
     "composite": true,
+    "declarationDir": "./dist/types",
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "paths": { "@shared/*": ["./src/shared/*"] }
   },
