@@ -9,11 +9,12 @@ interface Props {
   settings: Settings
   secrets: SecretsStatus
   onSecretsChange: (s: SecretsStatus) => void
+  onOpenPlans: () => void
   onClose: () => void
 }
 
 const pretty = (s: string) => s.replace('CommandOrControl', 'Ctrl')
-export default function SettingsPanel({ account, settings, secrets, onSecretsChange, onClose }: Props) {
+export default function SettingsPanel({ account, settings, secrets, onSecretsChange, onOpenPlans, onClose }: Props) {
   const [fallbackModel, setFallbackModel] = useState(settings.fallbackModel)
   const [userContext, setUserContext] = useState(settings.userContext)
   const [hideFromCapture, setHideFromCapture] = useState(settings.hideFromCapture)
@@ -147,7 +148,7 @@ export default function SettingsPanel({ account, settings, secrets, onSecretsCha
         </button>
       </div>
 
-      <AccountCard account={account} settingsPending={pending} onSignOut={signOut} />
+      <AccountCard account={account} settingsPending={pending} onSignOut={signOut} onOpenPlans={onOpenPlans} />
 
       {!secrets.encryptionAvailable && (
         <div className="banner warn">

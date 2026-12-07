@@ -1,10 +1,14 @@
 import { createHash } from 'node:crypto'
-import { createClient, isAuthRetryableFetchError, type AuthError, type Session, type SupabaseClient, type User } from '@supabase/supabase-js'
-import { DISPLAY_NAME_MAX_LENGTH, type AuthAccount, type AuthCredentials, type AuthFailure, type AuthOperationResult } from '@shared/types'
+import { createClient, FunctionsHttpError, isAuthRetryableFetchError, type AuthError, type Session, type SupabaseClient, type User } from '@supabase/supabase-js'
+import {
+  DISPLAY_NAME_MAX_LENGTH, type AuthAccount, type AuthCredentials, type AuthFailure,
+  type AuthOperationResult, type BillingRequest, type BillingResult
+} from '@shared/types'
 import { SESSION_DURATION_MS, SessionStore } from './sessionStore'
 
-export interface VerifiedAccount extends Omit<AuthAccount, 'plansUrl'> {
+export interface VerifiedAccount extends AuthAccount {
   profileKey: string
+  planExpiresAt: number | null
 }
 
 type AuthAction = 'signIn' | 'signUp'
@@ -63,7 +67,10 @@ export class SupabaseAuth {
   private active?: { expiresAt: number }
   private expiryTimer?: NodeJS.Timeout
 
-  constructor(private readonly onSessionEnded: () => void) {}
+  constructor(
+    private readonly onSessionEnded: () => void,
+    private readonly onAccountRefreshed: (account: VerifiedAccount) => void
+  ) {}
 
   async restore(): Promise<VerifiedAccount | null> {
     const config = this.configuration
@@ -124,6 +131,26 @@ export class SupabaseAuth {
     return account && this.client === client && this.isActive()
       ? { ok: true, account }
       : { ok: false, error: 'Entre na sua conta novamente.' }
+  }
+
+  async billing(request: BillingRequest): Promise<BillingResult> {
+    const client = this.client
+    if (!client || !this.isActive()) return { ok: false, error: 'Entre na sua conta para gerenciar o plano.' }
+    const { data, error } = await client.functions.invoke<BillingResult>('billing', { body: request })
+    if (!error && data && this.client === client && this.isActive()) return data
+    if (error instanceof FunctionsHttpError) {
+      const body = await error.context.json().catch(() => null)
+      if (body?.ok === false && typeof body.error === 'string') return { ok: false, error: body.error }
+      if (error.context.status === 404) return { ok: false, error: 'A cobrança dos planos ainda precisa ser configurada.' }
+    }
+    return { ok: false, error: 'Não foi possível consultar a assinatura. Tente novamente.' }
+  }
+
+  async refreshAccount(): Promise<VerifiedAccount | null> {
+    const client = this.client
+    if (!client || !this.isActive()) return null
+    const { data, error } = await client.auth.getUser()
+    return !error && this.client === client && this.isActive() ? this.verifiedAccount(data.user) : null
   }
 
   async sendPasswordReset(input: unknown): Promise<AuthOperationResult> {
@@ -216,11 +243,15 @@ export class SupabaseAuth {
     const profileKey = createHash('sha256').update(`${this.configuration.url}\n${user.id}`).digest('hex')
     const displayName = user.user_metadata?.display_name
     const plan = user.app_metadata?.plan
+    const expiry = user.app_metadata?.plan_expires_at
+    const expiresAt = typeof expiry === 'string' ? Date.parse(expiry) : NaN
+    const planExpiresAt = Number.isFinite(expiresAt) ? expiresAt : null
     return {
       profileKey,
       email: user.email,
       displayName: typeof displayName === 'string' ? displayName.trim().slice(0, DISPLAY_NAME_MAX_LENGTH) : '',
-      plan: plan === 'standard' || plan === 'premium' ? plan : 'free'
+      plan: (plan === 'standard' || plan === 'premium') && (planExpiresAt === null || planExpiresAt > Date.now()) ? plan : 'free',
+      planExpiresAt
     }
   }
 
@@ -296,7 +327,11 @@ export class SupabaseAuth {
     })
     client.auth.onAuthStateChange((event, session) => {
       if (this.client !== client) return
-      if (event === 'TOKEN_REFRESHED' && session && this.active) return this.saveRefreshToken(session)
+      if (event === 'TOKEN_REFRESHED' && session && this.isActive()) {
+        const account = this.verifiedAccount(session.user)
+        if (account) this.onAccountRefreshed(account)
+        return this.saveRefreshToken(session)
+      }
       if (event === 'SIGNED_OUT' && this.active) {
         this.resetExpiry()
         this.discardSavedSession()

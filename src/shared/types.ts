@@ -1,3 +1,4 @@
+import type { CancellationFeedback } from './cancellation'
 import { DEFAULT_GEMINI_MODEL } from './geminiModels'
 
 export const APP_NAME = 'helpin.ai'
@@ -50,8 +51,20 @@ export interface AuthAccount {
   email: string
   displayName: string
   plan: Plan
-  plansUrl: string | null
 }
+
+export type PaidPlan = Exclude<Plan, 'free'>
+export type BillingRequest =
+  | { action: 'status' | 'portal' | 'discard' }
+  | { action: 'subscribe'; plan: PaidPlan }
+  | { action: 'cancel'; feedback: CancellationFeedback }
+export type BillingState = {
+  mode: 'test' | 'live'
+  status: 'none' | 'pending' | 'active' | 'ending'
+  pendingPlan: PaidPlan | null
+  expiresAt: string | null
+}
+export type BillingResult = { ok: true; state: BillingState; url?: string } | AuthFailure
 
 export interface AuthCredentials {
   email: string
@@ -96,6 +109,7 @@ export const IPC = {
   signUp: 'auth:sign-up',
   signOut: 'auth:sign-out',
   accountChanged: 'auth:account-changed',
+  billing: 'account:billing',
   sendPasswordReset: 'auth:send-password-reset',
   verifyRecoveryCode: 'auth:verify-recovery-code',
   resetPassword: 'auth:reset-password',

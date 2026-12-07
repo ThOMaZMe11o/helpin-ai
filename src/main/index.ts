@@ -1,4 +1,4 @@
-import { app, globalShortcut, ipcMain, powerMonitor, type IpcMainInvokeEvent } from 'electron'
+import { app, globalShortcut, ipcMain, powerMonitor, shell, type IpcMainInvokeEvent } from 'electron'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import {
@@ -10,6 +10,8 @@ import {
   type AuthAccount,
   type AuthOperationResult,
   type AuthResult,
+  type BillingRequest,
+  type BillingResult,
   type Settings,
   type SendRequest,
   type StreamEvent,
@@ -17,7 +19,7 @@ import {
   type WindowAction
 } from '@shared/types'
 import { SettingsStore, SecretStore, accountDirectory, type SecretKind } from './store'
-import { AppWindow } from './window'
+import { AppWindow, isAbacatePayUrl } from './window'
 import { captureActiveDisplay } from './capture'
 import { ChatService } from './chat'
 import { errorMessage, isRateLimit, transcribeGemini } from './providers'
@@ -50,19 +52,6 @@ interface ActiveProfile {
   lifetime: AbortController
 }
 
-function getPlansUrl(): string | null {
-  const configured = import.meta.env.MAIN_VITE_PLANS_URL?.trim()
-  if (!configured) return app.isPackaged ? null : 'http://127.0.0.1:5173/planos/'
-  try {
-    const url = new URL(configured)
-    const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
-    if (url.username || url.password) return null
-    return url.protocol === 'https:' || (!app.isPackaged && local && url.protocol === 'http:') ? url.href : null
-  } catch {
-    return null
-  }
-}
-
 app.whenReady().then(() => {
   const lockedSettings = { ...new SettingsStore().get(), hideFromCapture: true }
   const win = new AppWindow(lockedSettings)
@@ -72,14 +61,17 @@ app.whenReady().then(() => {
   let profile: ActiveProfile | null = null
   let authPending = false
   let restoring: Promise<void> | null = null
-  const plansUrl = getPlansUrl()
-  const accountView = ({ email, displayName, plan }: VerifiedAccount): AuthAccount => ({ email, displayName, plan, plansUrl })
+  const accountView = ({ email, displayName, plan }: VerifiedAccount): AuthAccount => ({ email, displayName, plan })
 
   const trustedFrame = (event: IpcMainInvokeEvent) =>
     event.sender === webContents && event.senderFrame === webContents.mainFrame
 
   const requireProfile = (event: IpcMainInvokeEvent): ActiveProfile => {
     if (!trustedFrame(event) || !auth.isActive() || !profile) throw new Error('Entre na sua conta para usar o assistente.')
+    const { account } = profile
+    if (account.plan !== 'free' && account.planExpiresAt !== null && account.planExpiresAt <= Date.now()) {
+      publishAccount(profile, { ...account, plan: 'free' })
+    }
     return profile
   }
 
@@ -94,13 +86,31 @@ app.whenReady().then(() => {
     profile = null
     previous.lifetime.abort()
     previous.chat.reset()
+    win.closeCheckout()
     if (!win.win.isDestroyed()) {
       applyWindowSettings(lockedSettings)
       webContents.send(IPC.accountChanged, null)
     }
   }
 
-  const auth = new SupabaseAuth(closeProfile)
+  const publishAccount = (current: ActiveProfile, account: VerifiedAccount): AuthAccount => {
+    const planChanged = current.account.plan !== account.plan
+    current.account = account
+    const view = accountView(account)
+    const settings = planChanged ? current.settings.setPlan(account.plan) : null
+    if (!webContents.isDestroyed()) {
+      if (settings) webContents.send(IPC.settingsChanged, settings)
+      webContents.send(IPC.accountChanged, view)
+    }
+    return view
+  }
+
+  const auth = new SupabaseAuth(closeProfile, (account) => {
+    if (profile?.account.profileKey === account.profileKey &&
+      (profile.account.plan !== account.plan || profile.account.planExpiresAt !== account.planExpiresAt)) {
+      publishAccount(profile, account)
+    }
+  })
 
   const openProfile = (account: VerifiedAccount) => {
     const directory = accountDirectory(account.profileKey)
@@ -208,6 +218,36 @@ app.whenReady().then(() => {
     }
   })
 
+  ipcMain.handle(IPC.billing, async (event, request: BillingRequest): Promise<BillingResult> => {
+    const current = requireProfile(event)
+    if (!request || !['status', 'subscribe', 'portal', 'discard', 'cancel'].includes(request.action) ||
+      (request.action === 'subscribe' && request.plan !== 'standard' && request.plan !== 'premium')) {
+      return { ok: false, error: 'Operação inválida.' }
+    }
+
+    const result = await auth.billing(request)
+    if (current !== profile || !auth.isActive()) return { ok: false, error: 'Entre na sua conta novamente.' }
+    if (!result.ok) return result
+
+    const account = await auth.refreshAccount().catch(() => null)
+    if (current !== profile || !auth.isActive()) return { ok: false, error: 'Entre na sua conta novamente.' }
+    if (account?.profileKey === current.account.profileKey &&
+      (account.plan !== current.account.plan || account.planExpiresAt !== current.account.planExpiresAt)) {
+      publishAccount(current, account)
+    }
+
+    if (result.url && (request.action === 'subscribe' || request.action === 'portal')) {
+      try {
+        if (!isAbacatePayUrl(result.url)) throw new Error('Endereço de pagamento inválido.')
+        if (request.action === 'subscribe') await win.openCheckout(result.url, current.settings.get().hideFromCapture)
+        else await shell.openExternal(result.url)
+      } catch {
+        return { ok: false, error: 'Não foi possível abrir a AbacatePay. Tente novamente.' }
+      }
+    }
+    return { ok: true, state: result.state }
+  })
+
   ipcMain.handle(IPC.sendPasswordReset, (event, email: unknown) =>
     recoverPassword(event, () => auth.sendPasswordReset(email)))
   ipcMain.handle(IPC.verifyRecoveryCode, (event, email: unknown, token: unknown) =>
@@ -225,10 +265,7 @@ app.whenReady().then(() => {
     if (current !== profile || result.account.profileKey !== current.account.profileKey) {
       return { ok: false, error: 'Entre na sua conta novamente.' }
     }
-    current.account = result.account
-    const account = accountView(result.account)
-    webContents.send(IPC.accountChanged, account)
-    return { ok: true, account }
+    return { ok: true, account: publishAccount(current, result.account) }
   })
 
   ipcMain.handle(IPC.getProfilePhoto, (event) => requireProfile(event).photo.get())

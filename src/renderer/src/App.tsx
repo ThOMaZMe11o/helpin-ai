@@ -12,6 +12,7 @@ import TitleBar from './components/TitleBar'
 import MessageList from './components/MessageList'
 import Composer from './components/Composer'
 import SettingsPanel from './components/SettingsPanel'
+import PlansPanel from './components/PlansPanel'
 import LoginScreen from './components/LoginScreen'
 
 let counter = 0
@@ -97,7 +98,7 @@ function Assistant({ account, expanded, shortcutProblems }: AssistantProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [busyId, setBusyId] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const [showSettings, setShowSettings] = useState(false)
+  const [page, setPage] = useState<'chat' | 'settings' | 'plans'>('chat')
   const [changingTheme, setChangingTheme] = useState(false)
   const [themeError, setThemeError] = useState('')
   const busyRef = useRef<string | null>(null)
@@ -108,7 +109,7 @@ function Assistant({ account, expanded, shortcutProblems }: AssistantProps) {
       const [s, sec] = await Promise.all([window.api.getSettings(), window.api.getSecretsStatus()])
       setSettings(s)
       setSecrets(sec)
-      if (!sec.hasGeminiKey) setShowSettings(true)
+      if (!sec.hasGeminiKey) setPage('settings')
     })()
     return window.api.onSettingsChanged(setSettings)
   }, [])
@@ -147,7 +148,7 @@ function Assistant({ account, expanded, shortcutProblems }: AssistantProps) {
     (text: string) => {
       if (busyRef.current) return
       if (!secrets.hasGeminiKey) {
-        setShowSettings(true)
+        setPage('settings')
         return
       }
       const requestId = newId()
@@ -204,7 +205,7 @@ function Assistant({ account, expanded, shortcutProblems }: AssistantProps) {
           onToggleScreen: toggleScreen,
           onToggleTheme: toggleTheme,
           onNewSession: newSession,
-          onOpenSettings: () => setShowSettings(true)
+          onOpenSettings: () => setPage('settings')
         }}
       />
 
@@ -216,13 +217,16 @@ function Assistant({ account, expanded, shortcutProblems }: AssistantProps) {
         </div>
       )}
 
-      {showSettings ? (
+      {page === 'plans' ? (
+        <PlansPanel account={account} onClose={() => setPage('settings')} />
+      ) : page === 'settings' ? (
         <SettingsPanel
           account={account}
           settings={settings}
           secrets={secrets}
           onSecretsChange={setSecrets}
-          onClose={() => setShowSettings(false)}
+          onOpenPlans={() => setPage('plans')}
+          onClose={() => setPage('chat')}
         />
       ) : (
         <>

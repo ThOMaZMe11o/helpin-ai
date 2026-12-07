@@ -39,9 +39,50 @@ Para habilitar **Esqueci minha senha**, cole o [modelo de recuperação](supabas
 em **Authentication → Email → Reset password** no painel do Supabase. Use o assunto **Redefina sua senha
 do helpin.ai**. O aplicativo verifica o código `{{ .Token }}` recebido por e-mail antes de permitir a troca.
 
-O cartão **Conta** mostra o nome de exibição e o plano vinculado à conta. Contas sem `app_metadata.plan`
-recebem o plano Free. Defina `MAIN_VITE_PLANS_URL` no `.env.local` antes do build do instalador para apontar
-**Ver planos** para a página publicada. Em desenvolvimento, o atalho usa a página do `npm run web:dev`.
+O cartão **Conta** mostra o nome de exibição e o plano da conta. Contas sem `app_metadata.plan`
+começam no Free. **Ver planos** abre a tela de assinaturas dentro do app.
+
+## Assinaturas com AbacatePay
+
+O app oferece **Free**, **Standard por R$ 49/mês** e **Premium por R$ 99/mês**. O checkout de assinatura
+por cartão da AbacatePay abre em uma janela de pagamento do app. A conta recebe o plano depois da
+confirmação do primeiro pagamento. Trocas entre planos pagos são aplicadas na próxima cobrança.
+Em **Ver planos → Cancelar assinatura**, o cliente interrompe a renovação e mantém o acesso até o
+fim do período pago.
+No Modo Teste, a conta volta ao Free assim que o cancelamento é confirmado.
+
+1. No painel da AbacatePay, em **Sua Loja → Produtos**, crie os produtos **Standard** e **Premium** com
+   ciclo **Mensal**, valores de **R$ 49,00** e **R$ 99,00**, moeda BRL e sem período de teste. Copie os IDs
+   `prod_...`. Crie a chave da API v2 com permissões de leitura de produtos e de leitura, criação,
+   alteração e exclusão de checkouts/assinaturas. [Documentação de assinaturas](https://docs.abacatepay.com/pages/cobrar/assinaturas)
+2. No Supabase, salve estas variáveis em **Edge Functions → Secrets**. Use um projeto Supabase separado
+   para o modo de teste da AbacatePay.
+
+   | Nome | Valor |
+   | --- | --- |
+   | `ABACATEPAY_API_KEY` | Chave v2 da AbacatePay para o ambiente escolhido |
+   | `ABACATEPAY_STANDARD_PRODUCT_ID` | ID do produto mensal Standard |
+   | `ABACATEPAY_PREMIUM_PRODUCT_ID` | ID do produto mensal Premium |
+   | `ABACATEPAY_WEBHOOK_SECRET` | Segredo aleatório de pelo menos 32 caracteres, igual ao cadastrado no webhook |
+   | `ABACATEPAY_MODE` | `test` no Modo Teste ou `live` em produção |
+
+3. Autentique a CLI e publique a migração e as funções no mesmo projeto Supabase usado pelo app.
+
+   ```powershell
+   supabase login
+   supabase link --project-ref SEU_PROJECT_REF
+   supabase db push
+   supabase functions deploy billing --use-api
+   supabase functions deploy abacatepay-webhook --use-api
+   ```
+
+4. No painel da AbacatePay, em **Integração → Webhooks**, crie um webhook **v2** para
+   `https://SEU_PROJECT_REF.supabase.co/functions/v1/abacatepay-webhook`. Use o mesmo secret do passo 2.
+   Assine `subscription.completed`, `subscription.renewed`, `subscription.plan_changed` e
+   `subscription.cancelled`. [Configuração de webhooks](https://docs.abacatepay.com/pages/notificacoes/webhooks)
+5. Abra **Configurações → Conta → Ver planos** e faça uma assinatura no Modo Teste com um cartão de
+   teste da AbacatePay. Volte ao app para confirmar a atualização do plano e a liberação dos modelos.
+   [Como testar assinaturas](https://docs.abacatepay.com/pages/cobrar/assinaturas#testar-no-modo-teste)
 
 ## Landing page
 

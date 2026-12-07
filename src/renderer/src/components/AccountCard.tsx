@@ -26,9 +26,10 @@ interface Props {
   account: AuthAccount
   settingsPending: boolean
   onSignOut: () => void
+  onOpenPlans: () => void
 }
 
-export default function AccountCard({ account, settingsPending, onSignOut }: Props) {
+export default function AccountCard({ account, settingsPending, onSignOut, onOpenPlans }: Props) {
   const [photo, setPhoto] = useState<string | null>(null)
   const [draftName, setDraftName] = useState<string | null>(null)
   const [pending, setPending] = useState(true)
@@ -140,7 +141,7 @@ export default function AccountCard({ account, settingsPending, onSignOut }: Pro
       <button className="link account-sign-out" type="button" disabled={disabled} onClick={onSignOut}>Sair</button>
       <div className="account-plan">
         <div><span>Plano atual</span><strong>{PLAN_LABELS[account.plan]}</strong></div>
-        {account.plansUrl && <a className="link" href={account.plansUrl} target="_blank" rel="noreferrer">Ver planos</a>}
+        <button className="link" type="button" onClick={onOpenPlans} disabled={settingsPending}>Ver planos</button>
       </div>
       {error && <p className="account-error" role="alert">{error}</p>}
     </section>
