@@ -1,12 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import logo from '../src/main/assets/logotype.png'
 import appPreview from './assets/app-preview.png'
 import lightPreview from './assets/app-preview-light.png'
 import { DesktopDetails, SharingDetails, UseCases } from './DesktopDetails.jsx'
-import SiteLayout from './SiteLayout.jsx'
-
-const installerUrl = './downloads/helpin.ai-setup.exe'
-const installerName = 'helpin.ai-setup.exe'
+import SiteLayout, { MICROSOFT_STORE_URL } from './SiteLayout.jsx'
 
 const features = [
   {
@@ -30,7 +27,7 @@ const features = [
 ]
 
 const steps = [
-  ['Instale no Windows', 'Baixe o instalador de 64 bits e abra o helpin.ai depois da instalação.'],
+  ['Instale no Windows', 'Abra a página do helpin.ai na Microsoft Store, instale e inicie o app.'],
   ['Conecte o Gemini', 'Crie sua chave da API no Google AI Studio e cole-a nas configurações do app.'],
   ['Faça a primeira pergunta', 'Abra a janela com Ctrl + Shift + Espaço. Escolha se quer incluir a tela e envie sua pergunta.']
 ]
@@ -179,7 +176,7 @@ function Faq() {
         </details>
         <details>
           <summary>Em qual sistema posso instalar?</summary>
-          <p>O instalador desta versão é para Windows de 64 bits.</p>
+          <p>Esta versão é para Windows de 64 bits.</p>
         </details>
         <details>
           <summary>Posso conversar só por texto?</summary>
@@ -196,24 +193,6 @@ function Faq() {
 }
 
 export default function App() {
-  const [installerStatus, setInstallerStatus] = useState('checking')
-
-  useEffect(() => {
-    const request = new AbortController()
-    fetch(installerUrl, { method: 'HEAD', signal: request.signal })
-      .then((response) => {
-        if (request.signal.aborted) return
-        const type = response.headers.get('content-type') ?? ''
-        setInstallerStatus(response.ok && !type.startsWith('text/html') ? 'available' : 'unavailable')
-      })
-      .catch(() => {
-        if (!request.signal.aborted) setInstallerStatus('unavailable')
-      })
-    return () => request.abort()
-  }, [])
-
-  const installerAvailable = installerStatus === 'available'
-
   return (
     <SiteLayout>
       <main id="conteudo">
@@ -223,13 +202,7 @@ export default function App() {
             <h1 id="hero-title">Ajuda sem sair <em>da sua tela.</em></h1>
             <p className="hero-description">Um assistente de IA para o seu desktop. Mostre sua tela, fale ou escreva e receba ajuda do Gemini em uma janela flutuante.</p>
             <div className="hero-actions">
-              <a
-                className="button button-primary"
-                href={installerAvailable ? installerUrl : '#download'}
-                download={installerAvailable ? installerName : undefined}
-              >
-                {installerStatus === 'unavailable' ? 'Ver disponibilidade' : 'Baixar para Windows'}
-              </a>
+              <a className="button button-primary" href={MICROSOFT_STORE_URL}>Baixar para Windows</a>
               <a className="button button-secondary" href="#demo">Ver o app em ação</a>
             </div>
           </div>
@@ -248,13 +221,7 @@ export default function App() {
             <img className="download-logo" src={logo} alt="" width="76" height="76" loading="lazy" />
             <h2 id="download-title">O helpin.ai no seu desktop.</h2>
             <p>Windows de 64 bits. Use sua chave do Gemini para começar.</p>
-            {installerAvailable ? (
-              <a className="button button-download" href={installerUrl} download={installerName}>Baixar instalador</a>
-            ) : (
-              <p className="download-status" role="status">
-              {installerStatus === 'checking' ? 'Verificando o instalador…' : 'O instalador assinado está em preparação.'}
-              </p>
-            )}
+            <a className="button button-download" href={MICROSOFT_STORE_URL}>Ver na Microsoft Store</a>
           </div>
         </section>
       </main>

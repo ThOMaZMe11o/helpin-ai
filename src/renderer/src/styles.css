@@ -327,13 +327,14 @@ kbd { background: var(--panel-2); border: 1px solid var(--border); border-radius
   padding: 16px;
   background: radial-gradient(ellipse 34rem 18rem at 50% 0, color-mix(in srgb, var(--accent) 9%, var(--bg)), var(--bg));
 }
-.plans-panel-header, .plans-billing-header {
+.plans-panel-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
 }
 .plans-panel-header { margin-bottom: 14px; }
+.plans-panel-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .plans-panel-header h2 { margin: 0; font-size: 28px; line-height: 1.15; letter-spacing: -0.035em; }
 .plans-back, .plans-billing-actions button {
   display: inline-flex;
@@ -430,10 +431,12 @@ kbd { background: var(--panel-2); border: 1px solid var(--border); border-radius
   border-radius: 12px;
   background: var(--panel);
 }
-.plans-billing-header { margin-bottom: 5px; }
-.plans-billing-header h3 { margin: 0; color: var(--text); font-size: 13px; }
+.plans-billing h3 { margin: 0 0 5px; color: var(--text); font-size: 13px; }
 .plans-billing p { margin: 0 0 8px; line-height: 1.5; }
 .plans-billing-message { padding: 6px 8px; border-radius: 7px; background: var(--info-bg); color: var(--info-text); }
+.plans-billing-message strong { display: block; margin-bottom: 2px; }
+.plans-billing-pending { background: var(--warn-bg); color: var(--warn); }
+.plans-billing-active { background: color-mix(in srgb, var(--ok) 10%, var(--panel)); color: var(--ok); }
 .plans-billing-error { background: color-mix(in srgb, var(--danger) 11%, var(--panel)); color: var(--error-text); }
 .plans-billing-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .plans-billing-actions .plans-cancel { color: var(--danger); }

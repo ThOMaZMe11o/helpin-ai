@@ -13,6 +13,7 @@
     "typecheck": "tsc -p tsconfig.node.json --noEmit && tsc -p tsconfig.web.json --noEmit",
     "dist": "electron-vite build && electron-builder --win",
     "dist:release": "electron-vite build && electron-builder --win --publish never --config.forceCodeSigning=true",
+    "dist:store": "electron-vite build && electron-builder --win --x64 --publish never --config scripts/electron-builder.store.cjs",
     "web:dev": "vite web --host 127.0.0.1",
     "web:build": "vite build web --base ./",
     "web:prepare-download": "node web/scripts/prepare-download.mjs"

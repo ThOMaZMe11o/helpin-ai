@@ -26,6 +26,11 @@ export default function PlansPanel({ account, onClose }: Props) {
   const [cancelDetails, setCancelDetails] = useState('')
   const inFlight = useRef(false)
   const cancelDialog = useRef<HTMLDialogElement>(null)
+  const awaitingPayment = state?.status === 'pending'
+  const active = state?.status === 'active'
+  const confirmingPlan = active && account.plan === 'free'
+  const ending = state?.status === 'ending'
+  const testMode = state?.mode === 'test'
 
   const run = useCallback(async (request: BillingRequest, quiet = false) => {
     if (inFlight.current) return false
@@ -44,7 +49,10 @@ export default function PlansPanel({ account, onClose }: Props) {
       setState(result.state)
       setError('')
       if (request.action === 'portal') setNotice('A assinatura foi aberta no navegador.')
-      if (request.action === 'cancel' && result.state.status === 'none') setNotice('Assinatura cancelada. Sua conta está no Free.')
+      if (result.state.status === 'none') {
+        if (request.action === 'cancel') setNotice('Assinatura cancelada.')
+        if (request.action === 'discard') setNotice('Pagamento em aberto descartado.')
+      }
       return true
     } catch {
       if (!quiet) setError('Não foi possível carregar a cobrança. Tente novamente.')
@@ -62,12 +70,11 @@ export default function PlansPanel({ account, onClose }: Props) {
     return () => window.removeEventListener('focus', refresh)
   }, [run])
 
-  const awaitingPayment = state?.status === 'pending'
   useEffect(() => {
-    if (!awaitingPayment) return
+    if (!awaitingPayment && !confirmingPlan) return
     const timer = window.setInterval(() => { void run({ action: 'status' }, true) }, 8000)
     return () => window.clearInterval(timer)
-  }, [awaitingPayment, run])
+  }, [awaitingPayment, confirmingPlan, run])
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -78,8 +85,8 @@ export default function PlansPanel({ account, onClose }: Props) {
   }, [onClose])
 
   const checkoutPlan = awaitingPayment ? state.pendingPlan : null
-  const active = state?.status === 'active'
-  const endingAt = state?.status === 'ending' && state.expiresAt ? new Date(state.expiresAt) : null
+  const expiration = Date.parse(state?.expiresAt ?? '')
+  const endingAt = ending && Number.isFinite(expiration) ? dateFormat.format(expiration) : null
   const feedback = readCancellationFeedback({ reason: cancelReason, details: cancelDetails })
 
   const askToCancel = () => {
@@ -97,7 +104,10 @@ export default function PlansPanel({ account, onClose }: Props) {
   return (
     <main className="plans-panel" aria-labelledby="plans-heading">
       <header className="plans-panel-header">
-        <h2 id="plans-heading">Planos</h2>
+        <div className="plans-panel-title">
+          <h2 id="plans-heading">Planos</h2>
+          {testMode && <span className="plans-test-label">Modo teste</span>}
+        </div>
         <button className="plans-back" type="button" onClick={onClose}>
           <span aria-hidden="true"><IconChevronDown /></span>Voltar
         </button>
@@ -108,7 +118,7 @@ export default function PlansPanel({ account, onClose }: Props) {
           const current = id === account.plan
           const scheduled = active && state.pendingPlan === id
           const models = GEMINI_MODELS.filter((model) => model.plan === id)
-          const canChoose = Boolean(state) && !busy && !current && !scheduled && !endingAt &&
+          const canChoose = Boolean(state) && !busy && !current && !scheduled && !ending && !confirmingPlan &&
             (id === 'free' ? active : !checkoutPlan || checkoutPlan === id)
           const label = id === 'free' ? 'Voltar ao Free' :
             checkoutPlan === id ? 'Continuar pagamento' : active ? `Agendar ${PLAN_LABELS[id]}` : `Assinar ${PLAN_LABELS[id]}`
@@ -144,22 +154,43 @@ export default function PlansPanel({ account, onClose }: Props) {
       </div>
 
       <section className="plans-billing" aria-labelledby="plans-billing-heading">
-        <header className="plans-billing-header">
-          <h3 id="plans-billing-heading">Assinatura</h3>
-          {state?.mode === 'test' && <span className="plans-test-label">Modo teste</span>}
-        </header>
-        {checkoutPlan && <p className="plans-billing-message" role="status">Pagamento do {PLAN_LABELS[checkoutPlan]} em aberto. Conclua na janela da AbacatePay e volte aos planos.</p>}
-        {active && <p>Trocas de plano valem na próxima renovação.</p>}
-        {endingAt && <p className="plans-billing-message" role="status">Renovação cancelada. Seu plano vale até {dateFormat.format(endingAt)}. Depois, sua conta volta ao Free.</p>}
-        {state?.status === 'none' && <p>Standard e Premium têm cobrança mensal no cartão pela AbacatePay.</p>}
-        {notice && <p className="plans-billing-message" role="status">{notice}</p>}
+        <h3 id="plans-billing-heading">Assinatura</h3>
+        <div role="status" aria-atomic="true">
+          {!state && busy && <p>Consultando sua assinatura…</p>}
+          {checkoutPlan && (
+            <p className="plans-billing-message plans-billing-pending">
+              <strong>Aguardando pagamento do {PLAN_LABELS[checkoutPlan]}</strong>
+              Conclua na janela da AbacatePay. Esta tela é atualizada automaticamente.
+            </p>
+          )}
+          {confirmingPlan && (
+            <p className="plans-billing-message">
+              <strong>{testMode ? 'Simulação confirmada' : 'Pagamento confirmado'}</strong>
+              Estamos atualizando o plano na sua conta.
+            </p>
+          )}
+          {active && !confirmingPlan && (
+            <p className="plans-billing-message plans-billing-active">
+              <strong>Plano {PLAN_LABELS[account.plan]} ativo</strong>
+              Trocas de plano valem na próxima renovação.
+            </p>
+          )}
+          {ending && (
+            <p className="plans-billing-message">
+              <strong>Renovação cancelada</strong>
+              {endingAt ? `Seu plano vale até ${endingAt}. Depois, sua conta volta ao Free.` : 'Consulte o portal de cobrança para ver quando termina o acesso ao plano.'}
+            </p>
+          )}
+          {state?.status === 'none' && <p>{testMode ? 'Simule uma assinatura pela AbacatePay.' : 'Standard e Premium têm cobrança mensal no cartão pela AbacatePay.'}</p>}
+          {notice && <p className="plans-billing-message">{notice}</p>}
+        </div>
         {error && <p className="plans-billing-message plans-billing-error" role="alert">{error}</p>}
         <div className="plans-billing-actions">
           <button type="button" disabled={busy} onClick={() => void run({ action: 'status' })}>
             {busy ? 'Aguarde…' : 'Atualizar status'}
           </button>
           {active && <button className="plans-cancel" type="button" disabled={busy} onClick={askToCancel}>Cancelar assinatura</button>}
-          {(active || endingAt) && <button type="button" disabled={busy} onClick={() => void run({ action: 'portal' })}>Portal de cobrança</button>}
+          {(active || ending) && <button type="button" disabled={busy} onClick={() => void run({ action: 'portal' })}>Portal de cobrança</button>}
           {checkoutPlan && <button type="button" disabled={busy} onClick={() => void run({ action: 'discard' })}>Descartar checkout</button>}
         </div>
       </section>
@@ -173,7 +204,7 @@ export default function PlansPanel({ account, onClose }: Props) {
       >
         <h3 id="plans-cancel-heading">Cancelar assinatura?</h3>
         <p id="plans-cancel-details">
-          {state?.mode === 'test'
+          {testMode
             ? 'No Modo Teste, sua conta volta ao Free assim que o cancelamento for confirmado.'
             : 'A renovação será cancelada. Você mantém o plano até o fim do período já pago e depois volta ao Free.'}
         </p>

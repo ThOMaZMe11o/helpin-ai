@@ -2,6 +2,8 @@ import logo from '../src/main/assets/logotype.png'
 import favicon from '../src/renderer/src/assets/penguin.png'
 import './styles.css'
 
+export const MICROSOFT_STORE_URL = 'https://apps.microsoft.com/detail/9MVZ1FG03CF7'
+
 function Brand({ href }) {
   return (
     <a className="brand" href={href} aria-label="helpin.ai, início">
@@ -32,7 +34,7 @@ export default function SiteLayout({ children, page }) {
             <a href={`${home}#como-funciona`}>Instalação</a>
             <a href={docs} aria-current={onDocumentationPage ? 'page' : undefined}>Documentação</a>
           </nav>
-          <a className="button button-header" href={`${home}#download`}>Baixar</a>
+          <a className="button button-header" href={MICROSOFT_STORE_URL}>Baixar</a>
         </div>
       </header>
 
@@ -55,7 +57,7 @@ export default function SiteLayout({ children, page }) {
           <a href={`${home}#como-funciona`}>Instalação</a>
           <a href={docs} aria-current={onDocumentationPage ? 'page' : undefined}>Documentação</a>
           <a href={`${docs}#duvidas-frequentes`}>Dúvidas frequentes</a>
-          <a href={`${home}#download`}>Baixar</a>
+          <a href={MICROSOFT_STORE_URL}>Baixar</a>
         </nav>
       </footer>
     </>

@@ -50,8 +50,8 @@ export const questions = [
     'O instalador desta versão é para Windows de 64 bits. O guia de instalação pelo código também usa o Windows e o PowerShell.'
   ],
   [
-    'O botão Baixar está indisponível. Como começo?',
-    'Se o site indicar que o instalador assinado está em preparação, siga o guia de instalação pelo código com acesso ao repositório ou aguarde a publicação do instalador.'
+    'O app está indisponível na Microsoft Store. Como começo?',
+    'Aguarde a publicação na Microsoft Store ou siga o guia de instalação pelo código se tiver acesso ao repositório.'
   ],
   [
     'Preciso de uma chave do Gemini no plano Free?',

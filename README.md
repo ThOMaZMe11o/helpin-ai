@@ -98,11 +98,12 @@ solicitação e preencha o campo `response`. A resposta aparece quando o usuári
 
 A landing page usa React com Vite e fica em `web/`. Execute `npm run web:dev` na raiz para abrir a prévia local.
 O comando `npm run web:build` gera o site estático em `web/dist/`.
+Os botões de download do site abrem a listagem do helpin.ai na Microsoft Store.
 
 ### Instalador para distribuição
 
 Configure no Electron Builder uma credencial Authenticode de um emissor confiável pelo Windows.
-Execute esta sequência no Windows para gerar a versão assinada e preparar o download da landing page.
+Execute esta sequência no Windows para gerar a versão assinada e preparar um instalador para distribuição direta.
 
 ```powershell
 npm run dist:release
@@ -113,6 +114,25 @@ npm run web:build
 `dist:release` exige assinatura. A preparação do download e o build do site validam a assinatura
 do instalador antes de disponibilizá-lo. `npm run dist` continua disponível para testes locais.
 O SmartScreen também considera a reputação do arquivo e do editor ao avaliar o download.
+
+### Microsoft Store
+
+No [Partner Center](https://partner.microsoft.com/dashboard), reserve o nome em **Apps and games → New product → MSIX or PWA app**. Abra **Product management → Product identity** e copie os valores do produto para a sessão do PowerShell.
+
+| Variável de ambiente | Campo no Partner Center |
+|---|---|
+| `HELPIN_STORE_IDENTITY_NAME` | `Package/Identity/Name` |
+| `HELPIN_STORE_PUBLISHER` | `Package/Identity/Publisher` |
+| `HELPIN_STORE_PUBLISHER_DISPLAY_NAME` | `Package/Properties/PublisherDisplayName` |
+
+```powershell
+$env:HELPIN_STORE_IDENTITY_NAME = '<Package/Identity/Name>'
+$env:HELPIN_STORE_PUBLISHER = '<Package/Identity/Publisher>'
+$env:HELPIN_STORE_PUBLISHER_DISPLAY_NAME = '<Package/Properties/PublisherDisplayName>'
+npm.cmd run dist:store
+```
+
+O pacote Windows x64 fica em `dist/store/`. Envie o arquivo `.appx` na seção **Packages** da submissão. A Microsoft assina o pacote após a aprovação. A configuração do Supabase precisa estar presente no ambiente de build para que o login funcione na versão publicada.
 
 ## Atalhos
 
