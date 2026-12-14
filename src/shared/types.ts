@@ -1,3 +1,4 @@
+import type { AttachmentInfo, ChatAttachment } from './attachments'
 import type { CancellationFeedback } from './cancellation'
 import { DEFAULT_GEMINI_MODEL } from './geminiModels'
 import type { OnboardingStep, OnboardingTest } from './onboarding'
@@ -11,6 +12,7 @@ export interface ChatMessage {
   id: string
   role: Role
   text: string
+  attachments?: AttachmentInfo[]
   /** true se um print da tela foi enviado junto com esta pergunta */
   screenSent?: boolean
   error?: boolean
@@ -39,7 +41,7 @@ export interface SecretsStatus {
 }
 
 export type SendRequest = { requestId: string } & (
-  | { text: string; onboardingTest?: undefined }
+  | { text: string; attachments?: ChatAttachment[]; onboardingTest?: undefined }
   | { onboardingTest: OnboardingTest }
 )
 
@@ -96,8 +98,8 @@ export const AUDIO_MIME_TYPE = 'audio/webm'
 export const MAX_AUDIO_BYTES = 2 * 1024 * 1024
 
 export type ChatProgressPhase =
-  | 'preparing' | 'capturing' | 'sending-image' | 'sending-text'
-  | 'awaiting-image' | 'awaiting-text' | 'retrying'
+  | 'preparing' | 'capturing' | 'sending-image' | 'sending-attachments' | 'sending-text'
+  | 'awaiting-image' | 'awaiting-attachments' | 'awaiting-text' | 'retrying'
 
 export type StreamEvent =
   | { requestId: string; type: 'progress'; phase: ChatProgressPhase }

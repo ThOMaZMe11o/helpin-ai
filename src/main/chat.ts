@@ -4,6 +4,7 @@ import { findGeminiModel, GEMINI_FLASH, GEMINI_FLASH_LITE } from '@shared/gemini
 import type { OnboardingTest } from '@shared/onboarding'
 import type { ChatProgressPhase, Settings, StreamEvent } from '@shared/types'
 import { abortable } from './abortable'
+import type { PreparedAttachment } from './attachments'
 import type { CapturedImage } from './capture'
 import { ChatError, chatErrorCode, chatErrorMessage } from './chatErrors'
 import { History, KEEP_RECENT } from './history'
@@ -60,12 +61,12 @@ async function readResponse(
 
   try {
     signal.throwIfAborted()
-    onProgress(input.image ? 'sending-image' : 'sending-text')
+    onProgress(input.attachments.length ? 'sending-attachments' : input.image ? 'sending-image' : 'sending-text')
     while (true) {
       const { done, value } = await abortable(signal, () => stream.next())
       if (done) break
       if (value.type === 'opened') {
-        onProgress(input.image ? 'awaiting-image' : 'awaiting-text')
+        onProgress(input.attachments.length ? 'awaiting-attachments' : input.image ? 'awaiting-image' : 'awaiting-text')
         continue
       }
       if (value.promptTokens) promptTokens = value.promptTokens
@@ -123,7 +124,13 @@ export class ChatService {
     this.active.get(requestId)?.abort()
   }
 
-  async send(requestId: string, text: string, emit: (e: StreamEvent) => void, test?: OnboardingTest): Promise<void> {
+  async send(
+    requestId: string,
+    text: string,
+    emit: (e: StreamEvent) => void,
+    test?: OnboardingTest,
+    attachments: readonly PreparedAttachment[] = []
+  ): Promise<void> {
     const settings = this.deps.getSettings()
     const sendScreen = test ? test === 'screen' : settings.sendScreen
     const startedAt = performance.now()
@@ -166,7 +173,7 @@ export class ChatService {
           if (test === 'screen') {
             throw new ChatError('CAPTURE_UNAVAILABLE', 'A tela ficou indisponível para o teste. Confira o monitor e tente novamente.')
           }
-          emit({ requestId, type: 'notice', text: 'A captura da tela ficou indisponível. Vou enviar só o texto.' })
+          emit({ requestId, type: 'notice', text: 'A captura da tela ficou indisponível. Vou enviar a pergunta sem a captura.' })
         }
       }
 
@@ -175,6 +182,7 @@ export class ChatService {
         system,
         history: test ? [] : [...this.history.items],
         userText: text,
+        attachments,
         image,
         signal
       }
@@ -206,12 +214,12 @@ export class ChatService {
           ? await abortable(signal, () => this.deps.getKey('openrouter'))
           : null
         if (orKey) {
+          const fallbackFiles = [image && 'a captura da tela', attachments.length > 0 && 'os anexos'].filter(Boolean)
+          const fallbackNotice = 'Limite do Gemini atingido. Usando o provedor reserva (OpenRouter).'
           emit({
             requestId,
             type: 'notice',
-            text: image
-              ? 'Limite do Gemini atingido. Usando o provedor reserva (OpenRouter): sua tela será enviada a ele.'
-              : 'Limite do Gemini atingido. Usando o provedor reserva (OpenRouter).'
+            text: fallbackFiles.length ? `${fallbackNotice} O envio inclui ${fallbackFiles.join(' e ')}.` : fallbackNotice
           })
           result = await ask('OpenRouter', { ...base, apiKey: orKey, model: settings.fallbackModel })
           result.promptTokens ||= Math.round((system.length + base.history.reduce((n, h) => n + h.text.length, 0)) / 4)
@@ -230,7 +238,10 @@ export class ChatService {
       // Só grava no histórico quando a resposta completa chegou (evita turnos pela metade).
       signal.throwIfAborted()
       if (!test) {
-        this.history.push({ role: 'user', text, screenSent: Boolean(image) })
+        this.history.push({
+          role: 'user', text, screenSent: Boolean(image),
+          attachmentNames: attachments.length ? attachments.map(({ name }) => name) : undefined
+        })
         this.history.push({ role: 'assistant', text: result.text, screenSent: false })
         if (result.promptTokens) this.history.lastPromptTokens = result.promptTokens
       }

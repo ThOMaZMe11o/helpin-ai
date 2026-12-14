@@ -8,6 +8,12 @@ Enquanto a resposta é preparada, o chat mostra a etapa atual e o tempo de esper
 - Para encontrar uma função, indique o objetivo, por exemplo “Quero exportar esta planilha em PDF. Onde fica esse recurso?”.
 - Para pedir uma explicação sobre uma área específica, indique a posição, o título ou o texto que você está vendo.
 
+### Anexar arquivos à pergunta
+
+Clique no clipe do campo de mensagem ou em **Anexar imagem** ou **Anexar documentos** ao iniciar uma conversa. Você pode juntar até quatro arquivos, num total de 10 MB. Use PNG, JPG, WebP, PDF, TXT, Markdown ou CSV. Cada arquivo de texto pode ter até 256 KB.
+
+Confira os arquivos selecionados, escreva a pergunta e envie. O botão de remover ao lado de cada nome tira o arquivo do rascunho. Se quiser perguntar novamente sobre o conteúdo completo do arquivo em outra mensagem, anexe-o de novo.
+
 ### Ditar uma mensagem
 
 1. Em **Configurações**, marque **Ativar ditado por voz** e clique em **Salvar configurações**.

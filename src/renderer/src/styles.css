@@ -296,6 +296,26 @@ code.inline { background: var(--panel-2); padding: 1px 5px; border-radius: 4px; 
   border-radius: var(--radius-panel);
   background: var(--panel-2);
 }
+.draft-attachments, .sent-attachments {
+  display: flex; flex-wrap: wrap; gap: 4px;
+  padding: 0; list-style: none;
+}
+.draft-attachments { max-height: min(112px, 25vh); margin: 2px 0 4px; overflow-y: auto; }
+.sent-attachments { justify-content: flex-end; max-width: 94%; margin: 0 0 4px; }
+.draft-attachment, .sent-attachment {
+  display: flex; align-items: center; gap: 6px; max-width: 100%;
+  padding: 2px 6px; border: 1px solid var(--border); border-radius: var(--radius-control);
+  background: var(--panel); color: var(--text); font-size: 12px;
+}
+.draft-attachment { padding-inline-end: 2px; }
+.attachment-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.attachment-preview {
+  flex: none; width: var(--icon-control-size); height: var(--icon-control-size);
+  border-radius: var(--radius-small); object-fit: cover;
+}
+.attachment-error, .attachment-status { margin: 4px 2px; font-size: 12px; }
+.attachment-error { color: var(--error-text); }
+.attachment-status { color: var(--muted); }
 .composer:focus-within { border-color: color-mix(in srgb, var(--accent) 32%, var(--panel-2)); }
 .composer textarea {
   display: block; width: 100%; min-height: 30px; max-height: min(140px, 25vh);

@@ -4,6 +4,7 @@ export interface HistoryItem {
   role: Role
   text: string
   screenSent: boolean
+  attachmentNames?: string[]
 }
 
 /** Quando o prompt passa disso (tokens reais informados pela API), compacta. */
@@ -14,7 +15,7 @@ export const KEEP_RECENT = 6
 export const MAX_ITEMS_WITHOUT_USAGE = 60
 
 /**
- * Histórico só de TEXTO: prints nunca ficam guardados (são a parte mais pesada).
+ * Histórico só de texto. Capturas e arquivos não são guardados; os nomes dos anexos permanecem.
  * Cresce sempre no fim, o que mantém o começo do prompt estável e deixa o
  * cache automático do Gemini funcionar.
  */
@@ -51,6 +52,9 @@ export class History {
 
   /** Texto de uma mensagem como o modelo a vê (com a marca de que havia print). */
   static render(item: HistoryItem): string {
-    return item.screenSent ? `${item.text}\n\n(um print da tela foi enviado com esta pergunta)` : item.text
+    const context = [item.text]
+    if (item.screenSent) context.push('(um print da tela foi enviado com esta pergunta)')
+    if (item.attachmentNames?.length) context.push(`(anexos enviados: ${item.attachmentNames.join(', ')})`)
+    return context.join('\n\n')
   }
 }

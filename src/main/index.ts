@@ -23,6 +23,7 @@ import {
 } from '@shared/types'
 import { SettingsStore, SecretStore, accountDirectory, type SecretKind } from './store'
 import { AppWindow, isAbacatePayUrl } from './window'
+import { prepareAttachments } from './attachments'
 import { captureActiveDisplay } from './capture'
 import { ChatService } from './chat'
 import { errorMessage, isRateLimit, transcribeGemini } from './providers'
@@ -302,7 +303,14 @@ app.whenReady().then(() => {
     const emit = (ev: StreamEvent) => {
       if (!lifetime.signal.aborted && !win.win.isDestroyed()) webContents.send(IPC.stream, ev)
     }
-    await chat.send(req.requestId, text, emit, test)
+    let attachments: ReturnType<typeof prepareAttachments>
+    try {
+      attachments = prepareAttachments(!test && 'attachments' in req ? req.attachments : undefined)
+    } catch (error) {
+      emit({ requestId: req.requestId, type: 'error', message: errorMessage(error) })
+      return
+    }
+    await chat.send(req.requestId, text, emit, test, attachments)
   })
   ipcMain.handle(IPC.transcribe, async (event, audio: unknown): Promise<TranscriptionResult> => {
     const { settings, secrets, lifetime } = requireProfile(event)

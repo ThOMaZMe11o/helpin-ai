@@ -240,8 +240,8 @@ export default function SettingsPanel({ plan, settings, secrets, onSecretsChange
             <input value={fallbackModel} onChange={(e) => setFallbackModel(e.target.value)} />
           </label>
           <small>
-            Usado só quando o limite do Gemini estoura. Nesse caso a tela vai para o OpenRouter, e o app avisa
-            no chat.
+            Usado quando o limite do Gemini estoura. O app avisa no chat quando o OpenRouter recebe a pergunta
+            com a captura da tela ou os anexos incluídos.
           </small>
         </details>
 

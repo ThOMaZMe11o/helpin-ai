@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { chatAttachmentType, type ChatAttachment } from '@shared/attachments'
 import { isOnboardingStep, type OnboardingStep } from '@shared/onboarding'
 import {
   APP_NAME,
@@ -189,11 +190,11 @@ function Assistant({ account, expanded, shortcutProblems }: AssistantProps) {
   useEffect(() => window.api.onStream(onStream), [onStream])
 
   const send = useCallback(
-    (text: string) => {
-      if (busyRef.current) return
+    (text: string, attachments: ChatAttachment[]) => {
+      if (busyRef.current) return false
       if (!secrets.hasGeminiKey) {
         setPage('settings')
-        return
+        return false
       }
       const requestId = newId()
       busyRef.current = requestId
@@ -201,12 +202,16 @@ function Assistant({ account, expanded, shortcutProblems }: AssistantProps) {
       setNotice(null)
       setMessages((ms) => [
         ...ms,
-        { id: `u-${requestId}`, role: 'user', text },
+        {
+          id: `u-${requestId}`, role: 'user', text,
+          attachments: attachments.map(({ name }) => ({ name, kind: chatAttachmentType(name)?.kind ?? 'document' }))
+        },
         { id: requestId, role: 'assistant', text: '' }
       ])
-      void window.api.send({ requestId, text }).catch(() => {
+      void window.api.send({ requestId, text, attachments }).catch(() => {
         onStream({ requestId, type: 'error', message: 'Não foi possível enviar a pergunta. Tente novamente.' })
       })
+      return true
     },
     [onStream, secrets.hasGeminiKey]
   )
@@ -341,7 +346,7 @@ function Assistant({ account, expanded, shortcutProblems }: AssistantProps) {
           ) : (
             <>
               <MessageList key={conversationKey} messages={messages} pendingResponse={pendingResponse} voiceInput={settings.voiceInput}
-                onDictate={() => composerRef.current?.dictate()} />
+                onDictate={() => composerRef.current?.dictate()} onAttach={(kind) => composerRef.current?.attach(kind)} />
               {notice && <div className="banner info">{notice}</div>}
               <Composer
                 key={conversationKey}

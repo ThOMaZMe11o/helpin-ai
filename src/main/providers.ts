@@ -1,6 +1,7 @@
 import { GoogleGenAI, ThinkingLevel, type Content, type Part } from '@google/genai'
 import { GEMINI_FLASH, GEMINI_FLASH_LITE } from '@shared/geminiModels'
 import { APP_NAME, AUDIO_MIME_TYPE } from '@shared/types'
+import type { PreparedAttachment } from './attachments'
 import type { CapturedImage } from './capture'
 import { History, type HistoryItem } from './history'
 
@@ -14,6 +15,7 @@ export interface ChatInput {
   system: string
   history: HistoryItem[]
   userText: string
+  attachments: readonly PreparedAttachment[]
   image: CapturedImage | null
   signal: AbortSignal
 }
@@ -46,6 +48,10 @@ export function errorMessage(err: unknown): string {
   return raw
 }
 
+function attachmentLabel(name: string): string {
+  return `Arquivo anexado: ${JSON.stringify(name)}`
+}
+
 export async function* streamGemini(input: ChatInput): AsyncGenerator<ProviderChunk> {
   const ai = new GoogleGenAI({ apiKey: input.apiKey, httpOptions: CHAT_HTTP_OPTIONS })
 
@@ -57,6 +63,14 @@ export async function* streamGemini(input: ChatInput): AsyncGenerator<ProviderCh
   const lastParts: Part[] = []
   if (input.image) {
     lastParts.push({ inlineData: { mimeType: input.image.mimeType, data: input.image.base64 } })
+  }
+  for (const attachment of input.attachments) {
+    const label = attachmentLabel(attachment.name)
+    if (attachment.kind === 'text') {
+      lastParts.push({ text: `${label}\n\n${attachment.text}` })
+    } else {
+      lastParts.push({ text: label }, { inlineData: { mimeType: attachment.mimeType, data: attachment.base64 } })
+    }
   }
   lastParts.push({ text: input.userText })
   contents.push({ role: 'user', parts: lastParts })
@@ -129,6 +143,20 @@ export async function* streamOpenRouter(input: ChatInput): AsyncGenerator<Provid
       type: 'image_url',
       image_url: { url: `data:${input.image.mimeType};base64,${input.image.base64}` }
     })
+  }
+  for (const attachment of input.attachments) {
+    const label = attachmentLabel(attachment.name)
+    if (attachment.kind === 'text') {
+      userContent.push({ type: 'text', text: `${label}\n\n${attachment.text}` })
+      continue
+    }
+
+    const url = `data:${attachment.mimeType};base64,${attachment.base64}`
+    if (attachment.kind === 'pdf') {
+      userContent.push({ type: 'file', file: { filename: attachment.name, file_data: url } })
+    } else {
+      userContent.push({ type: 'text', text: label }, { type: 'image_url', image_url: { url } })
+    }
   }
   userContent.push({ type: 'text', text: input.userText })
   messages.push({ role: 'user', content: userContent })

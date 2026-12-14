@@ -1,6 +1,6 @@
 ### O que é enviado ao responder uma pergunta
 
-O provedor de IA recebe a pergunta, o contexto fixo e o histórico em texto da conversa que o app usa para responder. Com o envio de tela ativo, a mensagem pode incluir uma captura. O app mantém a conversa atual na memória e preserva apenas o texto no histórico da sessão. Ao reiniciar o app ou usar **Nova conversa**, você começa uma conversa nova.
+O provedor de IA recebe a pergunta, o contexto fixo e o histórico em texto da conversa que o app usa para responder. Com o envio de tela ativo, a mensagem pode incluir uma captura. Se você anexar arquivos, eles são enviados ao provedor que responde àquela pergunta. O app mantém o texto e os nomes dos anexos na conversa em memória. Ao reiniciar o app ou usar **Nova conversa**, você começa uma conversa nova.
 
 O áudio do ditado é enviado ao Gemini para transcrição quando você encerra a gravação. A transcrição volta ao rascunho para revisão. Se você configurou o **OpenRouter** como provedor reserva e ele for acionado por limite no Gemini, a pergunta e a captura incluída podem ser enviadas a ele. O chat mostra um aviso nesse caso.
 
