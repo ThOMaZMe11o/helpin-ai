@@ -9,9 +9,10 @@ import {
   type Settings,
   type StreamEvent
 } from '@shared/types'
-import TitleBar from './components/TitleBar'
+import TitleBar, { AssistantSidebar } from './components/TitleBar'
+import AccountCard from './components/AccountCard'
 import MessageList, { type PendingResponse } from './components/MessageList'
-import Composer from './components/Composer'
+import Composer, { type ComposerHandle } from './components/Composer'
 import SettingsPanel from './components/SettingsPanel'
 import PlansPanel from './components/PlansPanel'
 import SupportPanel from './components/SupportPanel'
@@ -66,7 +67,7 @@ export default function App() {
   }
 
   return (
-    <div className="app">
+    <div className="app entry-window">
       <TitleBar expanded={expanded} onOpenSupport={() => setShowDocumentation(true)} />
       {restoreFailed && (
         <div className="banner warn restore-session" role="status">
@@ -110,14 +111,29 @@ function Assistant({ account, expanded, shortcutProblems }: AssistantProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [pendingResponse, setPendingResponse] = useState<PendingResponse | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const [page, setPage] = useState<'loading' | 'onboarding' | 'chat' | 'settings' | 'plans'>('loading')
+  const [page, setPage] = useState<'loading' | 'onboarding' | 'chat' | 'settings' | 'account' | 'plans'>('loading')
   const [onboardingStep, setOnboardingStep] = useState<OnboardingStep>('connect')
   const [loadFailed, setLoadFailed] = useState(false)
   const [loadAttempt, setLoadAttempt] = useState(0)
   const [showDocumentation, setShowDocumentation] = useState(false)
   const [changingTheme, setChangingTheme] = useState(false)
   const [themeError, setThemeError] = useState('')
+  const [navigationError, setNavigationError] = useState('')
+  const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [signingOut, setSigningOut] = useState(false)
+  const [conversationKey, setConversationKey] = useState(0)
   const busyRef = useRef<string | null>(null)
+  const composerRef = useRef<ComposerHandle>(null)
+  const showMenuControl = page !== 'onboarding' && page !== 'loading'
+  const showSidebar = showMenuControl && sidebarOpen
+
+  const toggleSidebar = (open: boolean) => {
+    setSidebarOpen(open)
+    requestAnimationFrame(() => {
+      const buttonId = open ? 'assistant-menu-collapse' : 'assistant-menu-expand'
+      document.getElementById(buttonId)?.focus({ preventScroll: true })
+    })
+  }
 
   // Estado inicial
   useEffect(() => {
@@ -199,16 +215,45 @@ function Assistant({ account, expanded, shortcutProblems }: AssistantProps) {
     if (busyRef.current) void window.api.stop(busyRef.current)
   }
 
+  const openPage = (next: 'chat' | 'settings' | 'account' | 'plans') => {
+    setShowDocumentation(false)
+    setNavigationError('')
+    setPage(next)
+  }
+
   const newSession = async () => {
-    await window.api.newSession()
-    busyRef.current = null
-    setPendingResponse(null)
-    setNotice(null)
-    setMessages([])
+    try {
+      await window.api.newSession()
+      busyRef.current = null
+      setPendingResponse(null)
+      setNotice(null)
+      setMessages([])
+      setConversationKey((key) => key + 1)
+      openPage('chat')
+    } catch {
+      setNavigationError('Não foi possível abrir uma nova conversa.')
+    }
+  }
+
+  const signOut = async () => {
+    setSigningOut(true)
+    setNavigationError('')
+    try {
+      await window.api.signOut()
+    } catch {
+      setNavigationError('Não foi possível sair da conta. Tente novamente.')
+    } finally {
+      setSigningOut(false)
+    }
   }
 
   const toggleScreen = async () => {
-    setSettings(await window.api.setSettings({ sendScreen: !settings.sendScreen }))
+    setNavigationError('')
+    try {
+      setSettings(await window.api.setSettings({ sendScreen: !settings.sendScreen }))
+    } catch {
+      setNavigationError('Não foi possível alterar o envio da tela.')
+    }
   }
 
   const toggleTheme = async () => {
@@ -225,74 +270,97 @@ function Assistant({ account, expanded, shortcutProblems }: AssistantProps) {
     }
   }
 
+  const sidebarActive = showDocumentation ? 'support' : page === 'loading' || page === 'onboarding'
+    ? 'other' : page === 'plans' ? 'account' : page
+  const goBackToChat = !showDocumentation && (page === 'settings' || page === 'account')
+    ? () => openPage('chat') : undefined
+
   return (
-    <div className="app">
-      <TitleBar
-        expanded={expanded}
-        onOpenSupport={() => setShowDocumentation(true)}
-        assistant={page === 'onboarding' || page === 'loading' ? undefined : {
-          settings,
-          changingTheme,
-          onToggleScreen: toggleScreen,
-          onToggleTheme: toggleTheme,
-          onNewSession: newSession,
-          onOpenSettings: () => {
-            setShowDocumentation(false)
-            setPage('settings')
-          }
-        }}
-      />
+    <div className={showSidebar ? 'app workspace sidebar-open' : 'app workspace'}>
+      <div className="sidebar-frame" id="assistant-menu" inert={!showSidebar}>
+        <AssistantSidebar
+          active={sidebarActive}
+          theme={settings.theme}
+          changingTheme={changingTheme}
+          signingOut={signingOut}
+          onCollapse={() => toggleSidebar(false)}
+          onOpenSupport={() => setShowDocumentation(true)}
+          onOpenSettings={() => openPage('settings')}
+          onToggleTheme={toggleTheme}
+          onNewSession={newSession}
+          onOpenAccount={() => openPage('account')}
+          onSignOut={signOut}
+        />
+      </div>
+      <div className="desktop-panel">
+        <TitleBar
+          expanded={expanded}
+          onOpenSupport={showMenuControl ? undefined : () => setShowDocumentation(true)}
+          sidebarOpen={showSidebar}
+          onOpenSidebar={showMenuControl ? () => toggleSidebar(true) : undefined}
+          onBack={goBackToChat}
+        />
 
-      {themeError && <div className="banner warn" role="alert">{themeError}</div>}
-
-      {shortcutProblems.length > 0 && (
-        <div className="banner warn">
-          Atalho indisponível (outro app já usa): {shortcutProblems.join('; ')}
-        </div>
-      )}
-
-      <div className="documentation-background" hidden={showDocumentation}>
-        {page === 'loading' ? (
-          <div className="login-status" role="status">
-            <p>{loadFailed ? 'Não foi possível carregar suas configurações.' : 'Carregando…'}</p>
-            {loadFailed && <button className="link" type="button" onClick={() => {
-              setLoadFailed(false)
-              setLoadAttempt((attempt) => attempt + 1)
-            }}>Tentar novamente</button>}
+        {themeError && <div className="banner warn" role="alert">{themeError}</div>}
+        {navigationError && <div className="banner warn" role="alert">{navigationError}</div>}
+        {shortcutProblems.length > 0 && (
+          <div className="banner warn">
+            Atalho indisponível (outro app já usa): {shortcutProblems.join('; ')}
           </div>
-        ) : page === 'onboarding' ? (
-          <OnboardingPanel initialStep={onboardingStep} secrets={secrets}
-            onSecretsChange={setSecrets} onClose={() => setPage('chat')} />
-        ) : page === 'plans' ? (
-          <PlansPanel account={account} onClose={() => { if (!showDocumentation) setPage('settings') }} />
-        ) : page === 'settings' ? (
-          <SettingsPanel
-            account={account}
-            settings={settings}
-            secrets={secrets}
-            onSecretsChange={setSecrets}
-            onOpenPlans={() => setPage('plans')}
-            onOpenOnboarding={pendingResponse ? undefined : () => { setOnboardingStep('connect'); setPage('onboarding') }}
-            onClose={() => { if (!showDocumentation) setPage('chat') }}
-          />
-        ) : (
-          <>
-            <MessageList messages={messages} pendingResponse={pendingResponse} />
-            {notice && <div className="banner info">{notice}</div>}
-            <Composer
-              busy={pendingResponse !== null}
-              screenOn={settings.sendScreen}
-              voiceInput={settings.voiceInput}
-              onSend={send}
-              onStop={stop}
+        )}
+
+        <div className="documentation-background" hidden={showDocumentation}>
+          {page === 'loading' ? (
+            <div className="login-status" role="status">
+              <p>{loadFailed ? 'Não foi possível carregar suas configurações.' : 'Carregando…'}</p>
+              {loadFailed && <button className="link" type="button" onClick={() => {
+                setLoadFailed(false)
+                setLoadAttempt((attempt) => attempt + 1)
+              }}>Tentar novamente</button>}
+            </div>
+          ) : page === 'onboarding' ? (
+            <OnboardingPanel initialStep={onboardingStep} secrets={secrets}
+              onSecretsChange={setSecrets} onClose={() => openPage('chat')} />
+          ) : page === 'plans' ? (
+            <PlansPanel account={account} onClose={() => { if (!showDocumentation) openPage('account') }} />
+          ) : page === 'account' ? (
+            <main className="profile-page" aria-labelledby="profile-heading">
+              <h1 id="profile-heading">Minha conta</h1>
+              <AccountCard account={account} settingsPending={signingOut}
+                onSignOut={signOut} onOpenPlans={() => openPage('plans')} />
+            </main>
+          ) : page === 'settings' ? (
+            <SettingsPanel
+              plan={account.plan}
+              settings={settings}
+              secrets={secrets}
+              onSecretsChange={setSecrets}
+              onOpenOnboarding={pendingResponse ? undefined : () => { setOnboardingStep('connect'); setPage('onboarding') }}
+              onClose={() => { if (!showDocumentation) openPage('chat') }}
             />
-          </>
+          ) : (
+            <>
+              <MessageList key={conversationKey} messages={messages} pendingResponse={pendingResponse} voiceInput={settings.voiceInput}
+                onDictate={() => composerRef.current?.dictate()} />
+              {notice && <div className="banner info">{notice}</div>}
+              <Composer
+                key={conversationKey}
+                ref={composerRef}
+                busy={pendingResponse !== null}
+                screenOn={settings.sendScreen}
+                voiceInput={settings.voiceInput}
+                onToggleScreen={toggleScreen}
+                onSend={send}
+                onStop={stop}
+              />
+            </>
+          )}
+        </div>
+        {showDocumentation && (
+          <Documentation onBack={() => setShowDocumentation(false)}
+            renderSupport={(active) => <SupportPanel signedIn active={active} />} />
         )}
       </div>
-      {showDocumentation && (
-        <Documentation onBack={() => setShowDocumentation(false)}
-          renderSupport={(active) => <SupportPanel signedIn active={active} />} />
-      )}
     </div>
   )
 }

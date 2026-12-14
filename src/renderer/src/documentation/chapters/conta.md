@@ -1,6 +1,6 @@
 ### Conta e perfil
 
-Crie sua conta com nome, e-mail e senha na tela inicial. A confirmação de e-mail depende das configurações do serviço de autenticação. Depois de entrar, abra **Configurações → Conta** para consultar seu plano, editar o nome, escolher uma foto ou sair. A foto é salva neste computador.
+Crie sua conta com nome, e-mail e senha na tela inicial. A confirmação de e-mail depende das configurações do serviço de autenticação. Depois de entrar, abra **Minha conta** no menu lateral para consultar seu plano, editar o nome, escolher uma foto ou sair. A foto é salva neste computador.
 
 A sessão pode ser restaurada ao reabrir o app por até sete dias desde o login. Use **Sair** para encerrar a sessão neste dispositivo antes desse prazo.
 

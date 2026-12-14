@@ -11,7 +11,9 @@ const base = {
   strokeLinejoin: 'round' as const
 }
 
-const make = (children: ReactNode) => () => <svg {...base}>{children}</svg>
+const make = (children: ReactNode) => () => (
+  <svg {...base} className="ui-icon" aria-hidden="true">{children}</svg>
+)
 
 export const IconScreen = make(
   <>
@@ -26,6 +28,12 @@ export const IconScreenOff = make(
   </>
 )
 export const IconNew = make(<path d="M12 5v14M5 12h14" />)
+export const IconPanel = make(<><rect x="4" y="4" width="16" height="16" rx="2" /><path d="m13 8-4 4 4 4" /></>)
+export const IconUser = make(<><circle cx="12" cy="12" r="9" /><circle cx="12" cy="10" r="2.5" /><path d="M7 18a5 5 0 0 1 10 0" /></>)
+export const IconLogout = make(<path d="M10 5H5v14h5m-1-7h11m-4-4 4 4-4 4" />)
+export const IconImage = make(<><rect x="4" y="4" width="16" height="16" rx="2" /><circle cx="9" cy="9" r="1.5" /><path d="m4 17 5-4 3 2 3-4 5 4" /></>)
+export const IconDocument = make(<path d="M13 3H6v18h12V8l-5-5v5h5M9 12h6m-6 4h6" />)
+export const IconPaperclip = make(<path d="m8 13 6-6a2 2 0 0 1 3 3l-8 8a4 4 0 0 1-6-6l9-9a5 5 0 0 1 7 7l-8 8" />)
 export const IconEdit = make(<path d="m15 5 4 4M4 20l4-.8L20 7a2.8 2.8 0 0 0-4-4L4.8 15z" />)
 export const IconSun = make(
   <>

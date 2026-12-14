@@ -1,11 +1,17 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { useDictation } from '../useDictation'
-import { IconMic, IconSend, IconStop } from './Icons'
+import { IconMic, IconPaperclip, IconScreen, IconScreenOff, IconSend, IconStop } from './Icons'
+
+export interface ComposerHandle {
+  dictate: () => void
+}
 
 interface Props {
+  ref: Ref<ComposerHandle>
   busy: boolean
   screenOn: boolean
   voiceInput: boolean
+  onToggleScreen: () => void
   onSend: (text: string) => void
   onStop: () => void
 }
@@ -17,20 +23,22 @@ const DICTATION_STATUS = {
   transcribing: 'Transcrevendo o áudio…'
 }
 
-export default function Composer({ busy, screenOn, voiceInput, onSend, onStop }: Props) {
+export default function Composer({ ref, busy, screenOn, voiceInput, onToggleScreen, onSend, onStop }: Props) {
   const [text, setText] = useState('')
-  const ref = useRef<HTMLTextAreaElement>(null)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
   const dictation = useDictation(voiceInput, (transcript) => {
     setText((draft) => [draft.trimEnd(), transcript].filter(Boolean).join(' '))
-    ref.current?.focus()
+    inputRef.current?.focus()
   })
+
+  useImperativeHandle(ref, () => ({ dictate: dictation.toggle }), [dictation.toggle])
   const recording = dictation.phase === 'recording'
   const canSend = dictation.phase === 'idle' && Boolean(text.trim())
   const micLabel = recording ? 'Parar e transcrever' : 'Gravar áudio'
   const voiceMessage = dictation.error || DICTATION_STATUS[dictation.phase]
 
-  useEffect(() => window.api.onFocusInput(() => ref.current?.focus()), [])
-  useEffect(() => ref.current?.focus(), [])
+  useEffect(() => window.api.onFocusInput(() => inputRef.current?.focus()), [])
+  useEffect(() => inputRef.current?.focus(), [])
 
   const submit = () => {
     if (!canSend || busy) return
@@ -46,16 +54,16 @@ export default function Composer({ busy, screenOn, voiceInput, onSend, onStop }:
         </p>
       )}
       <div className="composer">
-        <p className="composer-screen-status" id="composer-screen-status" role="status">
+        <span className="visually-hidden" id="composer-screen-status" role="status">
           {screenOn ? 'A tela será enviada com a pergunta.' : 'Envio de tela pausado.'}
-        </p>
+        </span>
         <textarea
-          ref={ref}
+          ref={inputRef}
           value={text}
           rows={1}
           aria-label="Pergunta"
           aria-describedby="composer-screen-status"
-          placeholder="Pergunte…"
+          placeholder="Escreva um prompt aqui…"
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -64,27 +72,32 @@ export default function Composer({ busy, screenOn, voiceInput, onSend, onStop }:
             }
           }}
         />
-        {voiceInput && (
+        <div className="composer-toolbar">
           <button
             type="button"
-            className={`send voice${recording ? ' stop' : ''}`}
+            className={`icon-btn voice${recording ? ' stop' : ''}`}
             aria-label={micLabel}
             title={micLabel}
-            disabled={dictation.phase === 'opening' || dictation.phase === 'transcribing'}
+            disabled={!voiceInput || dictation.phase === 'opening' || dictation.phase === 'transcribing'}
             onClick={dictation.toggle}
           >
             {recording ? <IconStop /> : <IconMic />}
           </button>
-        )}
-        {busy ? (
-          <button className="send stop" onClick={onStop} title="Parar">
-            <IconStop />
-          </button>
-        ) : (
-          <button className="send" onClick={submit} disabled={!canSend} title="Enviar (Enter)">
-            <IconSend />
-          </button>
-        )}
+          <button className="icon-btn" type="button" aria-label="Anexar arquivo" disabled><IconPaperclip /></button>
+          <div className="composer-toolbar-end">
+            <button className="icon-btn composer-screen" type="button" aria-label="Enviar a tela com a pergunta"
+              aria-pressed={screenOn} title={screenOn ? 'Pausar envio de tela' : 'Retomar envio de tela'} onClick={onToggleScreen}>
+              {screenOn ? <IconScreen /> : <IconScreenOff />}
+              <span>{screenOn ? 'Tela ativa' : 'Tela pausada'}</span>
+            </button>
+            {busy ? (
+              <button className="icon-btn send stop" type="button" onClick={onStop} aria-label="Parar" title="Parar"><IconStop /></button>
+            ) : (
+              <button className="icon-btn send" type="button" onClick={submit} disabled={!canSend}
+                aria-label="Enviar" title="Enviar (Enter)"><IconSend /></button>
+            )}
+          </div>
+        </div>
       </div>
     </>
   )

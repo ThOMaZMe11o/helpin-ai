@@ -91,7 +91,7 @@ export const questions = [
   ],
   [
     'Há histórico ao fechar o app?',
-    'A conversa fica na memória durante a sessão atual. Se precisar guardar uma instrução ou resposta, copie o texto antes de fechar o app ou iniciar **Nova sessão**.'
+    'A conversa fica na memória durante a sessão atual. Se precisar guardar uma instrução ou resposta, copie o texto antes de fechar o app ou iniciar **Nova conversa**.'
   ],
   [
     'O que significa erro 429 ou limite do Gemini?',
@@ -103,7 +103,7 @@ export const questions = [
   ],
   [
     'Paguei e meu plano ainda não mudou. O que faço?',
-    'Em **Configurações → Conta → Ver planos**, clique em **Atualizar status**. Se o pagamento está em aberto, termine na janela da AbacatePay. Caso a cobrança esteja confirmada e a conta continue no plano anterior, descreva o status pelo painel de suporte.'
+    'Em **Minha conta → Ver planos**, clique em **Atualizar status**. Se o pagamento está em aberto, termine na janela da AbacatePay. Caso a cobrança esteja confirmada e a conta continue no plano anterior, descreva o status pelo painel de suporte.'
   ],
   [
     'O que acontece quando eu cancelo a assinatura?',
@@ -111,6 +111,6 @@ export const questions = [
   ],
   [
     'Onde vejo a resposta de um chamado?',
-    'Entre com a conta que enviou a dúvida, abra **Suporte** na barra superior e atualize a lista. A resposta aparece na solicitação correspondente.'
+    'Entre com a conta que enviou a dúvida, abra **Ajuda e suporte** na barra lateral e atualize a lista. A resposta aparece na solicitação correspondente.'
   ]
 ] as const

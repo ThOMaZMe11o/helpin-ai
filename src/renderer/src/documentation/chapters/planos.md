@@ -1,6 +1,6 @@
 ### Escolher ou trocar de plano
 
-Abra **Configurações → Conta → Ver planos**. Ao escolher uma assinatura, o app abre uma janela de pagamento da AbacatePay. Depois de concluir, volte à tela de planos e confira o status. Use **Atualizar status** se a liberação ainda estiver pendente. Trocas entre assinaturas ativas valem na próxima renovação.
+Abra **Minha conta → Ver planos** no menu lateral. Ao escolher uma assinatura, o app abre uma janela de pagamento da AbacatePay. Depois de concluir, volte à tela de planos e confira o status. Use **Atualizar status** se a liberação ainda estiver pendente. Trocas entre assinaturas ativas valem na próxima renovação.
 
 Se a tela indicar **Modo Teste**, use os dados de teste da AbacatePay. As assinaturas feitas nesse modo simulam o pagamento. [Testar assinaturas na AbacatePay](https://docs.abacatepay.com/pages/cobrar/assinaturas#testar-no-modo-teste)
 

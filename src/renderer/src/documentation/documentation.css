@@ -29,7 +29,7 @@
   --docs-wash: var(--info-bg);
   --docs-code: var(--code-bg);
   --docs-width: 1040px;
-  --docs-gutter: clamp(14px, 2.5vw, 28px);
+  --docs-gutter: var(--page-padding);
   flex: 1;
   min-height: 0;
   overflow: auto;
@@ -89,7 +89,7 @@
   background: var(--docs-panel);
 }
 
-.docs-topics-toggle svg:last-child { width: 12px; }
+.documentation-web .docs-topics-toggle svg:last-child { width: 12px; }
 .docs-topics-toggle[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
 
 .docs-topics-panel { margin-bottom: 10px; }
@@ -191,7 +191,19 @@
   letter-spacing: -0.04em;
 }
 
-.documentation-app .docs-content h1 { font-size: clamp(1.65rem, 4vw, 2.25rem); }
+.documentation-app .docs-content h1 { font-size: var(--section-title-size); }
+.documentation-app .docs-toolbar-inner { min-height: 48px; }
+.documentation-app :is(.docs-search, .docs-back, .docs-topics-toggle, .docs-action, .support-form textarea) {
+  min-height: var(--control-height);
+  border-radius: var(--radius-control);
+}
+.documentation-app .docs-search-clear {
+  width: var(--icon-control-size);
+  height: var(--icon-control-size);
+  border-radius: var(--radius-small);
+}
+.documentation-app :is(.docs-hero, .docs-index, .docs-quick-link, .docs-contact, .docs-models, .docs-faq details,
+  .docs-results li a, .support-requests li) { border-radius: var(--radius-panel); }
 
 .docs-hero {
   display: flex;

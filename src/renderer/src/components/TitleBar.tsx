@@ -1,107 +1,115 @@
 import type { Settings } from '@shared/types'
-import { APP_NAME, SHORTCUTS } from '@shared/types'
+import { APP_NAME } from '@shared/types'
 import penguin from '../assets/penguin.png'
 import {
-  IconClose,
-  IconExpand,
-  IconGear,
-  IconMin,
-  IconMoon,
-  IconNew,
-  IconScreen,
-  IconScreenOff,
-  IconShrink,
-  IconSun,
-  IconSupport
+  IconArrowLeft, IconClose, IconExpand, IconGear, IconLogout, IconMin, IconMoon, IconNew,
+  IconPanel, IconShrink, IconSun, IconSupport, IconUser
 } from './Icons'
 
-interface AssistantControls {
-  settings: Settings
+interface SidebarProps {
+  theme: Settings['theme']
+  active: 'chat' | 'settings' | 'account' | 'support' | 'other'
   changingTheme: boolean
-  onToggleScreen: () => void
+  signingOut: boolean
+  onCollapse: () => void
+  onOpenSupport: () => void
+  onOpenSettings: () => void
   onToggleTheme: () => void
   onNewSession: () => void
-  onOpenSettings: () => void
+  onOpenAccount: () => void
+  onSignOut: () => void
+}
+
+export function AssistantSidebar({
+  theme, active, changingTheme, signingOut, onCollapse, onOpenSupport,
+  onOpenSettings, onToggleTheme, onNewSession, onOpenAccount, onSignOut
+}: SidebarProps) {
+  const themeLabel = theme === 'light' ? 'Ativar modo escuro' : 'Ativar modo claro'
+
+  return (
+    <nav className="assistant-sidebar" aria-label="Navegação do helpin.ai">
+      <button className="icon-btn" id="assistant-menu-collapse" type="button" onClick={onCollapse}
+        aria-label="Recolher menu lateral" title="Recolher menu lateral"
+        aria-expanded={true} aria-controls="assistant-menu">
+        <IconPanel />
+      </button>
+      <div className="sidebar-divider" />
+      <button className="icon-btn" type="button" onClick={onOpenSupport}
+        aria-label="Ajuda e suporte" title="Ajuda e suporte" aria-current={active === 'support' ? 'page' : undefined}>
+        <IconSupport />
+      </button>
+      <button className="icon-btn" type="button" onClick={onOpenSettings}
+        aria-label="Configurações" title="Configurações" aria-current={active === 'settings' ? 'page' : undefined}>
+        <IconGear />
+      </button>
+      <button className="icon-btn" type="button" onClick={onToggleTheme} disabled={changingTheme}
+        aria-label={themeLabel} title={themeLabel}>
+        {theme === 'light' ? <IconMoon /> : <IconSun />}
+      </button>
+      <div className="sidebar-divider" />
+      <button className="icon-btn" type="button" onClick={onNewSession}
+        aria-label="Nova conversa" title="Nova conversa">
+        <IconNew />
+      </button>
+      <div className="sidebar-spacer" />
+      <button className="icon-btn" type="button" onClick={onOpenAccount}
+        aria-label="Minha conta" title="Minha conta" aria-current={active === 'account' ? 'page' : undefined}>
+        <IconUser />
+      </button>
+      <button className="icon-btn" type="button" onClick={onSignOut} disabled={signingOut}
+        aria-label="Sair da conta" title="Sair da conta">
+        <IconLogout />
+      </button>
+    </nav>
+  )
 }
 
 interface Props {
   expanded: boolean
-  assistant?: AssistantControls
   onOpenSupport?: () => void
+  sidebarOpen?: boolean
+  onOpenSidebar?: () => void
+  onBack?: () => void
 }
 
-const pretty = (s: string) => s.replace('CommandOrControl', 'Ctrl')
-
-function ChatControls({
-  settings,
-  changingTheme,
-  onToggleScreen,
-  onToggleTheme,
-  onNewSession,
-  onOpenSettings
-}: AssistantControls) {
-  const screenOn = settings.sendScreen
-  const isLight = settings.theme === 'light'
-  const themeLabel = isLight ? 'Ativar modo escuro' : 'Ativar modo claro'
-  return (
-    <>
-      <button
-        className={`icon-btn ${screenOn ? 'on' : 'off'}`}
-        onClick={onToggleScreen}
-        title={
-          screenOn
-            ? `Enviando a tela a cada pergunta (clique ou ${pretty(SHORTCUTS.toggleScreen)} para pausar)`
-            : `Tela PAUSADA: só o texto é enviado (clique ou ${pretty(SHORTCUTS.toggleScreen)} para retomar)`
-        }
-      >
-        {screenOn ? <IconScreen /> : <IconScreenOff />}
-      </button>
-      <button className="icon-btn" onClick={onNewSession} title="Nova sessão (apaga a conversa)">
-        <IconNew />
-      </button>
-      <button
-        type="button"
-        className="icon-btn"
-        onClick={onToggleTheme}
-        title={themeLabel}
-        aria-label={themeLabel}
-        disabled={changingTheme}
-      >
-        {isLight ? <IconMoon /> : <IconSun />}
-      </button>
-      <button className="icon-btn" onClick={onOpenSettings} title="Configurações">
-        <IconGear />
-      </button>
-    </>
-  )
-}
-
-export default function TitleBar({ expanded, assistant, onOpenSupport }: Props) {
+export default function TitleBar({ expanded, onOpenSupport, sidebarOpen, onOpenSidebar, onBack }: Props) {
   return (
     <header className="titlebar">
-      <div className="title">
-        <img className="title-logo" src={penguin} alt="" />
-        {APP_NAME}
-      </div>
+      {onOpenSidebar ? (
+        <div className="controls">
+          {!sidebarOpen && (
+            <button className="icon-btn sidebar-toggle" id="assistant-menu-expand" type="button" onClick={onOpenSidebar}
+              aria-label="Abrir menu" title="Abrir menu" aria-expanded={false} aria-controls="assistant-menu">
+              <IconPanel />
+            </button>
+          )}
+          {onBack && (
+            <button className="icon-btn" type="button" onClick={onBack}
+              aria-label="Voltar à conversa" title="Voltar à conversa"><IconArrowLeft /></button>
+          )}
+        </div>
+      ) : (
+        <div className="title">
+          <img className="title-logo" src={penguin} alt="" />
+          {APP_NAME}
+        </div>
+      )}
       <div className="controls">
-        {assistant && <ChatControls {...assistant} />}
         {onOpenSupport && (
           <button className="icon-btn" type="button" aria-label="Suporte" title="Suporte" onClick={onOpenSupport}>
             <IconSupport />
           </button>
         )}
-        {(assistant || onOpenSupport) && <span className="sep" />}
-        <button className="icon-btn" onClick={() => window.api.windowAction('minimize')} title="Minimizar">
+        <button className="icon-btn" type="button" onClick={() => window.api.windowAction('minimize')}
+          aria-label="Minimizar" title="Minimizar">
           <IconMin />
         </button>
-        <button
-          className="icon-btn"
-          onClick={() => window.api.windowAction('toggle-size')}
-          title={expanded ? 'Diminuir' : 'Aumentar'}
-        >
+        <button className="icon-btn" type="button" onClick={() => window.api.windowAction('toggle-size')}
+          aria-label={expanded ? 'Diminuir' : 'Aumentar'} title={expanded ? 'Diminuir' : 'Aumentar'}>
           {expanded ? <IconShrink /> : <IconExpand />}
         </button>
-        <button className="icon-btn close" onClick={() => window.api.windowAction('close')} title="Fechar">
+        <button className="icon-btn close" type="button" onClick={() => window.api.windowAction('close')}
+          aria-label="Fechar" title="Fechar">
           <IconClose />
         </button>
       </div>

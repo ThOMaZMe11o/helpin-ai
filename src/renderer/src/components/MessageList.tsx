@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { APP_NAME, type ChatMessage, type ChatProgressPhase } from '@shared/types'
+import type { ChatMessage, ChatProgressPhase } from '@shared/types'
 import Markdown from './Markdown'
-import { IconScreen } from './Icons'
+import penguin from '../assets/penguin.png'
+import { IconDocument, IconImage, IconMic, IconScreen } from './Icons'
 
 export interface PendingResponse {
   id: string
@@ -12,6 +13,8 @@ export interface PendingResponse {
 interface Props {
   messages: ChatMessage[]
   pendingResponse: PendingResponse | null
+  voiceInput: boolean
+  onDictate: () => void
 }
 
 const PROGRESS_LABELS: Record<ChatProgressPhase, string> = {
@@ -50,7 +53,7 @@ export function WaitingIndicator({ startedAt, phase }: Pick<PendingResponse, 'st
   )
 }
 
-export default function MessageList({ messages, pendingResponse }: Props) {
+export default function MessageList({ messages, pendingResponse, voiceInput, onDictate }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const stick = useRef(true)
   const phase = pendingResponse?.phase
@@ -69,13 +72,15 @@ export default function MessageList({ messages, pendingResponse }: Props) {
   if (messages.length === 0) {
     return (
       <div className="messages empty" ref={ref}>
-        <div className="hint">
-          <h2>Pergunte qualquer coisa</h2>
-          <p>
-            Ao enviar, o {APP_NAME} olha a sua tela e responde com base no que você está fazendo.
-            Você pode pausar isso pelo ícone de tela.
-          </p>
-        </div>
+        <section className="conversation-welcome" aria-labelledby="conversation-heading">
+          <img className="conversation-mark" src={penguin} alt="" width={46} height={46} />
+          <h1 id="conversation-heading">Por onde devemos começar?</h1>
+          <div className="conversation-actions">
+            <button type="button" disabled><IconImage /> Anexar imagem</button>
+            <button type="button" disabled={!voiceInput} onClick={onDictate}><IconMic /> Transcrever áudio</button>
+            <button type="button" disabled><IconDocument /> Anexar documentos</button>
+          </div>
+        </section>
       </div>
     )
   }
